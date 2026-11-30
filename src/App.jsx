@@ -5,11 +5,11 @@ import MedicineSearchSection from './components/MedicineSearchSection';
 import PrescriptionUploadSection from './components/PrescriptionUploadSection';
 import HowItWorksSection from './components/HowItWorksSection';
 import Footer from './components/Footer';
-import { MEDICINE_GROUPS } from './data/sampleMedicines';
 
 export default function App() {
-  const [activeGroupId, setActiveGroupId] = useState(MEDICINE_GROUPS[0].id);
-  const [externalSearch, setExternalSearch] = useState({ query: '', nonce: 0 });
+  // A "search request" sent to the search section from elsewhere on the page.
+  // nonce changes on every request so repeating the same search still triggers it.
+  const [externalSearch, setExternalSearch] = useState({ query: '', medicineId: null, nonce: 0 });
 
   const scrollToSection = useCallback((selector) => {
     const el = document.querySelector(selector);
@@ -20,16 +20,15 @@ export default function App() {
 
   const handleHeroSearch = useCallback(
     (query) => {
-      setExternalSearch((prev) => ({ query, nonce: prev.nonce + 1 }));
+      setExternalSearch((prev) => ({ query, medicineId: null, nonce: prev.nonce + 1 }));
       scrollToSection('#search-medicines');
     },
     [scrollToSection]
   );
 
   const handleCompareFromPrescription = useCallback(
-    (groupId, brandLabel) => {
-      setActiveGroupId(groupId);
-      setExternalSearch((prev) => ({ query: brandLabel, nonce: prev.nonce + 1 }));
+    (medicineId) => {
+      setExternalSearch((prev) => ({ query: '', medicineId, nonce: prev.nonce + 1 }));
       scrollToSection('#search-medicines');
     },
     [scrollToSection]
@@ -45,11 +44,7 @@ export default function App() {
           onGoToUpload={() => scrollToSection('#upload-rx')}
         />
 
-        <MedicineSearchSection
-          activeGroupId={activeGroupId}
-          onSelectGroup={setActiveGroupId}
-          externalSearch={externalSearch}
-        />
+        <MedicineSearchSection externalSearch={externalSearch} />
 
         <PrescriptionUploadSection onCompareMedicine={handleCompareFromPrescription} />
 

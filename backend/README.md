@@ -1,68 +1,62 @@
 # MediMatch FastAPI Backend
 
-Python backend built with **FastAPI**, **SQLAlchemy**, and **SQLite** for listing, searching, and inspecting medicine records.
+FastAPI + SQLAlchemy + SQLite backend for medicine search, alternatives and prescription
+text lookup.
 
-> **Sample Data Notice:** The 10 seeded database rows are **illustrative sample records** (`is_sample = True`). They are not clinically verified, bioequivalence-tested, regulatory-approved, or priced.
+> **Demo data notice:** On startup the API loads `data/demo_medicines.csv` into SQLite as
+> `source = "DEMO"`, `is_sample = true` records. They are not verified against the ABDM Drug
+> Registry and include no prices or regulatory information. DEMO rows are refreshed from
+> the CSV on every start; rows from any other source are left untouched.
 
-## Folder Structure
+## Folder structure
 
 ```text
 backend/
 ├── app/
-│   ├── __init__.py
-│   ├── database.py   # SQLite engine & SQLAlchemy session setup (medimatch.db)
-│   ├── main.py       # FastAPI routes, startup table creation/seeding, CORS
-│   ├── models.py     # Medicine SQLAlchemy ORM model
-│   ├── schemas.py    # Pydantic response models
-│   └── seed.py       # 10 illustrative sample medicine records
+│   ├── composition.py # Parses "A 500 mg + B 125 mg" and builds matching keys
+│   ├── database.py    # SQLite engine & session (medimatch.db)
+│   ├── main.py        # API routes, startup, CORS
+│   ├── matching.py    # Alternative rules + OCR text similarity lookup
+│   ├── models.py      # Medicine table
+│   ├── schemas.py     # Pydantic response models
+│   └── seed.py        # CSV loader (reusable for the ABDM import in Phase 2)
+├── data/demo_medicines.csv
 ├── requirements.txt
-└── README.md
+└── run.ps1            # Start script
 ```
 
-## Windows Setup Instructions (PowerShell)
+## Setup (Windows PowerShell, first time only)
 
-1. Open **PowerShell** and navigate to the `backend` folder:
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+```
 
-   ```powershell
-   cd c:\Users\abhee\OneDrive\Desktop\medimatch\backend
-   ```
+## Start
 
-2. Create a Python virtual environment:
+```powershell
+.\run.ps1
+```
 
-   ```powershell
-   python -m venv .venv
-   ```
+API: http://127.0.0.1:8000 · Swagger docs: http://127.0.0.1:8000/docs
 
-3. Activate the virtual environment:
+### Note for this PC (Windows Smart App Control)
 
-   ```powershell
-   .\.venv\Scripts\Activate.ps1
-   ```
+Smart App Control blocked SQLAlchemy's compiled speed-up files (`*.pyd`). They were
+renamed to `*.pyd.disabled` inside `.venv\Lib\site-packages\sqlalchemy\`, so SQLAlchemy
+uses its bundled pure-Python versions instead. `run.ps1` also starts uvicorn with
+`--http h11` (pure-Python HTTP parser), because the default parser crashed. If you
+recreate the virtual environment and see `DLL load failed ... Application Control
+policy`, repeat the rename.
 
-   *(If PowerShell blocks script execution, run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once and retry activation, or run `.\.venv\Scripts\activate.bat` in Command Prompt.)*
+## Endpoints
 
-4. Install dependencies:
-
-   ```powershell
-   pip install -r requirements.txt
-   ```
-
-5. Start the FastAPI development server:
-
-   ```powershell
-   uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
-   ```
-
-## Available Endpoints
-
-- `GET /` — API health check
-- `GET /api/medicines` — List all medicines (seeded with 10 illustrative sample records on first startup)
-- `GET /api/medicines/search?q=` — Case-insensitive search by `brand_name` or `active_ingredients`
-- `GET /api/medicines/{id}` — Retrieve details for a single medicine by `id`
-- `GET /docs` — Interactive Swagger UI documentation
-
-## CORS Configuration
-
-Configured to allow requests from the Vite React dev server at:
-- `http://localhost:5173`
-- `http://127.0.0.1:5173`
+| Method | Path | Purpose |
+|---|---|---|
+| GET | `/api/health` | Status and record counts |
+| GET | `/api/medicines` | List records |
+| GET | `/api/medicines/search?q=&limit=` | Every word must appear in brand, composition or manufacturer |
+| GET | `/api/medicines/{id}` | One record |
+| GET | `/api/medicines/{id}/alternatives` | Same-ingredient brands, grouped by strength/form/release match |
+| POST | `/api/prescription/match` | `{"text": "..."}` OCR text, returns per-line name suggestions with text similarity |

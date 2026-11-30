@@ -22,18 +22,18 @@ const STEPS = [
   {
     step: '02',
     icon: FlaskConical,
-    title: 'Identify Active Salts',
+    title: 'Check Composition',
     description:
-      'MediMatch isolates the exact active pharmaceutical ingredient (API), salt form, and milligram strength.',
-    badge: 'Molecular Precision',
+      'See the listed active ingredients, strength, dosage form and manufacturer for each medicine in the dataset.',
+    badge: 'Composition Lookup',
   },
   {
     step: '03',
     icon: Scale,
-    title: 'Compare Bioequivalents',
+    title: 'Compare Alternatives',
     description:
-      'Review verified originator and generic alternatives side-by-side by manufacturer, release profile, and price.',
-    badge: 'Transparent Pricing',
+      'Review brands with the same active ingredients side by side, with any difference in strength, form or release type highlighted.',
+    badge: 'Explainable Matching',
   },
   {
     step: '04',
@@ -48,21 +48,21 @@ const STEPS = [
 const TRUST_PILLARS = [
   {
     icon: ShieldCheck,
-    title: 'Exact Salt & Strength Parity',
+    title: 'Transparent Matching Rules',
     detail:
-      'Every alternative is matched strictly on active chemical compound, salt ester, dosage strength, and release profile.',
+      'Alternatives must list the same active ingredients. Differences in strength, dosage form or release type are flagged with a warning.',
   },
   {
     icon: FileCheck2,
-    title: 'Regulatory Standards Highlighted',
+    title: 'Clearly Labelled Data',
     detail:
-      'Clearly surfaces FDA, EMA, Health Canada, and WHO-GMP manufacturing certifications for every listed brand.',
+      'Every record shows its source. Demo records are marked as unverified and are kept separate from registry data.',
   },
   {
     icon: Sparkles,
-    title: 'Clear Cost-Saving Breakdown',
+    title: 'No Unsupported Claims',
     detail:
-      'Spot price differences instantly across identical pack sizes so patients never overpay for the same molecule.',
+      'Prices, certifications and bioequivalence are not shown unless the source data provides them. Missing values say "Not available".',
   },
 ];
 
@@ -136,11 +136,12 @@ export default function HowItWorksSection() {
                 Clinical Integrity
               </span>
               <h3 className="mt-3 font-display text-2xl font-bold leading-snug text-white sm:text-3xl">
-                Built around safety, bioequivalence, and transparency
+                Built around safety and transparency
               </h3>
               <p className="mt-3 text-sm leading-relaxed text-navy-200">
-                Switching brands should never feel like guesswork. MediMatch highlights every
-                clinical parameter that matters before you talk to your pharmacist.
+                MediMatch is an information tool, not a substitute for medical advice. It shows
+                how medicines compare on their listed composition so you can have an informed
+                conversation with your doctor or pharmacist.
               </p>
             </div>
 

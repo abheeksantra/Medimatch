@@ -7,7 +7,7 @@ import {
   ArrowRight,
   FlaskConical,
   ShieldCheck,
-  TrendingDown,
+  AlertTriangle,
   Pill,
 } from 'lucide-react';
 
@@ -16,7 +16,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onHeroSearch(quickQuery.trim() || 'Lipitor 20mg');
+    onHeroSearch(quickQuery.trim() || 'Dolo 650');
   };
 
   return (
@@ -41,7 +41,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
           <div className="animate-fade-up lg:col-span-7">
             <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/90 px-3.5 py-1.5 text-xs font-semibold text-teal-800 shadow-sm">
               <Sparkles className="h-3.5 w-3.5 text-teal-600" />
-              <span>Active Ingredient Intelligence • Verified Bioequivalence</span>
+              <span>Active Ingredient Lookup • Explainable Matching</span>
             </div>
 
             <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-navy-900 sm:text-5xl lg:text-[3.4rem]">
@@ -52,9 +52,9 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
             </h1>
 
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-navy-600 sm:text-lg">
-              Decode handwritten or digital prescriptions in seconds, verify exact active
-              ingredients and strengths, and discover clinically equivalent alternative brands at
-              transparent prices.
+              Read medicine names from a prescription, check each medicine&apos;s composition,
+              strength and dosage form, and explore other brands with the same active ingredients
+              to discuss with your doctor or pharmacist.
             </p>
 
             {/* Quick Hero Search Bar */}
@@ -68,7 +68,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                   type="text"
                   value={quickQuery}
                   onChange={(e) => setQuickQuery(e.target.value)}
-                  placeholder="Search brand or active salt (e.g., Lipitor, Metformin, Augmentin)..."
+                  placeholder="Search brand or ingredient (e.g., Dolo 650, Paracetamol, Augmentin)..."
                   className="w-full bg-transparent px-3 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 focus:outline-none sm:text-base"
                   aria-label="Quick search medicine or active ingredient"
                 />
@@ -95,7 +95,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
 
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-navy-500">
                 <span className="font-medium text-navy-400">Popular:</span>
-                {['Lipitor 20mg', 'Augmentin 625', 'Nexium 40mg'].map((term) => (
+                {['Dolo 650', 'Augmentin 625', 'Pan 40'].map((term) => (
                   <button
                     key={term}
                     type="button"
@@ -112,18 +112,18 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
             <div className="mt-10 grid grid-cols-3 gap-4 border-t border-navy-100/80 pt-7 sm:gap-6">
               <div>
                 <div className="font-display text-2xl font-bold text-navy-900 sm:text-3xl">
-                  100<span className="text-teal-600">%</span>
+                  3<span className="text-teal-600">-Rule</span>
                 </div>
                 <p className="mt-0.5 text-xs font-medium text-navy-500 sm:text-sm">
-                  Exact Active Salt Match
+                  Ingredient, Strength & Form Matching
                 </p>
               </div>
               <div>
                 <div className="font-display text-2xl font-bold text-navy-900 sm:text-3xl">
-                  Up to 76<span className="text-teal-600">%</span>
+                  OCR<span className="text-teal-600">+</span>
                 </div>
                 <p className="mt-0.5 text-xs font-medium text-navy-500 sm:text-sm">
-                  Generic Brand Savings
+                  Editable Prescription Text
                 </p>
               </div>
               <div>
@@ -149,20 +149,19 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                     </div>
                     <div>
                       <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
-                        Active Salt Detected
+                        Composition
                       </p>
                       <h2 className="font-display text-base font-bold text-navy-900">
-                        Atorvastatin Calcium • 20 mg
+                        Paracetamol • 650 mg • Tablet
                       </h2>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-1 text-xs font-semibold text-teal-700">
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    Verified
+                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                    Demo example
                   </span>
                 </div>
 
-                {/* Originator Reference Row */}
+                {/* Searched medicine row */}
                 <div className="mt-4 rounded-2xl border border-navy-100 bg-navy-50/60 p-3.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
@@ -170,86 +169,69 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                         <Pill className="h-4 w-4 text-teal-300" />
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-navy-900">Lipitor 20mg</p>
-                        <p className="text-xs text-navy-500">Originator • Pfizer Labs • 30 tabs</p>
+                        <p className="text-sm font-bold text-navy-900">Dolo 650</p>
+                        <p className="text-xs text-navy-500">Micro Labs Ltd • Tablet</p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="font-mono text-sm font-semibold text-navy-900">$42.50</p>
-                      <p className="text-[11px] font-medium text-navy-400">Reference</p>
+                      <p className="text-[11px] font-medium text-navy-400">Searched medicine</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Matched Alternative Brands */}
+                {/* Potential alternatives */}
                 <div className="mt-4 space-y-2.5">
                   <div className="flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wider text-navy-400">
-                    <span>Bioequivalent Alternatives</span>
-                    <span>Savings</span>
+                    <span>Potential ingredient-based matches</span>
                   </div>
 
-                  <div className="group flex items-center justify-between rounded-2xl border border-teal-200 bg-teal-50/40 p-3.5 transition-all hover:border-teal-400 hover:bg-teal-50/70">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-navy-900">AtorvaCare 20</span>
-                        <span className="rounded-md bg-teal-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                          99.4% AUC
-                        </span>
+                  {[
+                    { brand: 'Calpol 650', maker: 'GlaxoSmithKline Pharmaceuticals Ltd', same: true, note: 'Same strength & form' },
+                    { brand: 'Calpol 500', maker: 'GlaxoSmithKline Pharmaceuticals Ltd', same: false, note: 'Different strength' },
+                  ].map((row) => (
+                    <div
+                      key={row.brand}
+                      className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition-all ${
+                        row.same
+                          ? 'border-teal-200 bg-teal-50/40 hover:border-teal-400'
+                          : 'border-amber-200 bg-amber-50/40 hover:border-amber-300'
+                      }`}
+                    >
+                      <div>
+                        <span className="text-sm font-bold text-navy-900">{row.brand}</span>
+                        <p className="mt-0.5 text-xs text-navy-600">{row.maker}</p>
                       </div>
-                      <p className="mt-0.5 text-xs text-navy-600">
-                        Teva Pharma • FDA / WHO-GMP
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-mono text-sm font-bold text-navy-900">$14.20</p>
-                      <span className="inline-flex items-center gap-0.5 text-xs font-bold text-teal-700">
-                        <TrendingDown className="h-3 w-3" />
-                        Save 67%
+                      <span
+                        className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                          row.same ? 'bg-teal-600 text-white' : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {row.same ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
+                        {row.note}
                       </span>
                     </div>
-                  </div>
-
-                  <div className="flex items-center justify-between rounded-2xl border border-navy-100 bg-white p-3.5 transition-all hover:border-teal-300">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold text-navy-900">LipiNorm 20</span>
-                        <span className="rounded-md bg-navy-100 px-1.5 py-0.5 text-[10px] font-semibold text-navy-700">
-                          98.9% AUC
-                        </span>
-                      </div>
-                      <p className="mt-0.5 text-xs text-navy-500">
-                        Cipla Clinical • USFDA / GMP
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-mono text-sm font-bold text-navy-900">$11.90</p>
-                      <span className="inline-flex items-center gap-0.5 text-xs font-bold text-teal-700">
-                        <TrendingDown className="h-3 w-3" />
-                        Save 72%
-                      </span>
-                    </div>
-                  </div>
+                  ))}
                 </div>
 
                 {/* Card Footer Action */}
                 <button
                   type="button"
-                  onClick={() => onHeroSearch('Lipitor 20mg')}
+                  onClick={() => onHeroSearch('Dolo 650')}
                   className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 py-2.5 text-sm font-semibold text-white shadow-teal-glow transition-all hover:bg-teal-700"
                 >
-                  <span>Explore All 4 Matches</span>
+                  <span>Explore this example</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
               </div>
 
               {/* Floating Micro Badge */}
-              <div className="animate-float-slow absolute -bottom-4 -left-3 hidden items-center gap-2.5 rounded-2xl border border-navy-100 bg-white px-4 py-2.5 shadow-elevated sm:flex">
+              <div className="animate-float-slow absolute -bottom-4 -left-3 hidden items-center gap-2.5 rounded-2xl border border-navy-100 bg-white px-4 py-2.5 shadow-elevated motion-reduce:animate-none sm:flex">
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-900 text-teal-400">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-navy-900">Bioequivalence Checked</p>
-                  <p className="text-[11px] text-navy-500">Same strength & dosage form</p>
+                  <p className="text-xs font-bold text-navy-900">Differences highlighted</p>
+                  <p className="text-[11px] text-navy-500">Strength, form & release type</p>
                 </div>
               </div>
             </div>

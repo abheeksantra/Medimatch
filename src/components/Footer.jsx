@@ -17,8 +17,8 @@ export default function Footer() {
               </span>
             </a>
             <p className="mt-3 max-w-sm text-sm leading-relaxed text-navy-300">
-              Helping patients and caregivers decode prescriptions, verify active ingredients, and
-              compare clinically equivalent medicine brands with total transparency.
+              Helping patients and caregivers read prescriptions, check medicine compositions, and
+              explore brands with the same active ingredients.
             </p>
           </div>
 
@@ -50,17 +50,17 @@ export default function Footer() {
               <ul className="mt-3 space-y-2 text-sm">
                 <li>
                   <a href="#clinical-trust" className="transition-colors hover:text-teal-300">
-                    Bioequivalence
+                    Matching Rules
                   </a>
                 </li>
                 <li>
                   <a href="#clinical-trust" className="transition-colors hover:text-teal-300">
-                    Salt Matching
+                    Data Labels
                   </a>
                 </li>
                 <li>
                   <a href="#clinical-trust" className="transition-colors hover:text-teal-300">
-                    Quality Badges
+                    Safety
                   </a>
                 </li>
               </ul>
@@ -69,7 +69,8 @@ export default function Footer() {
             <div className="col-span-2 sm:col-span-1">
               <h3 className="text-xs font-bold uppercase tracking-wider text-white">Sample Data</h3>
               <p className="mt-3 text-xs leading-relaxed text-navy-300">
-                Interactive frontend prototype using curated sample formulations and pricing.
+                College project demo. Uses a small demo dataset that has not been verified against
+                the ABDM Drug Registry and contains no prices.
               </p>
               <a
                 href="#search-medicines"
@@ -87,15 +88,16 @@ export default function Footer() {
           <AlertCircle className="h-4 w-4 shrink-0 text-teal-400" />
           <p>
             <strong className="text-white">Medical Disclaimer:</strong> MediMatch is an
-            informational medicine comparison tool using sample data. It does not provide medical
-            diagnosis or replace professional judgment. Always consult a qualified doctor or
-            licensed pharmacist before changing your prescribed brand or dosage.
+            informational tool using demo data. Medicines that list the same active ingredients
+            are not necessarily interchangeable, and OCR can misread prescriptions. It does not
+            provide medical advice. Always consult a qualified doctor or pharmacist before
+            changing your prescribed medicine, brand or dose.
           </p>
         </div>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-navy-400 sm:flex-row">
-          <p>© {new Date().getFullYear()} MediMatch Healthcare SaaS. All rights reserved.</p>
-          <p>White • Navy • Teal Clinical Design System</p>
+          <p>© {new Date().getFullYear()} MediMatch · College project demo</p>
+          <p>OCR by Tesseract.js · Runs in your browser</p>
         </div>
       </div>
     </footer>

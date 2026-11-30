@@ -4,3 +4,12 @@ dist/
 .env.*
 !.env.example
 .DS_Store
+
+# Python backend
+backend/.venv/
+__pycache__/
+*.pyc
+backend/medimatch.db
+
+# Local Claude Code preview config
+.claude/launch.json

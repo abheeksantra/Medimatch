@@ -1,118 +1,79 @@
+"""Loads medicine records from CSV into SQLite.
+
+Phase 1 uses a small demo CSV (backend/data/demo_medicines.csv).
+``build_medicine`` is written so the same code can later load the ABDM Drug
+Registry export with ``source="ABDM"`` and ``is_sample=False``.
+"""
+
+import csv
+from pathlib import Path
+from typing import Dict, Optional
+
 from sqlalchemy.orm import Session
 
-from .models import Medicine, SAMPLE_DATA_LABEL
+from . import composition as comp
+from .models import DEMO_NOTE, DEMO_SOURCE, Medicine
 
-ILLUSTRATIVE_SAMPLE_MEDICINES = [
-    {
-        "brand_name": "LipiDemo 20 (Sample)",
-        "generic_name": "Atorvastatin",
-        "active_ingredients": "Atorvastatin Calcium",
-        "strength": "20 mg",
-        "dosage_form": "Film-Coated Tablet",
-        "manufacturer": "SampleHealth Pharma A",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "AtorvaSample 20 (Sample)",
-        "generic_name": "Atorvastatin",
-        "active_ingredients": "Atorvastatin Calcium",
-        "strength": "20 mg",
-        "dosage_form": "Film-Coated Tablet",
-        "manufacturer": "SampleCare Generics B",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "AugmentDemo 625 (Sample)",
-        "generic_name": "Amoxicillin / Clavulanate",
-        "active_ingredients": "Amoxicillin + Clavulanic Acid",
-        "strength": "500 mg / 125 mg",
-        "dosage_form": "Tablet",
-        "manufacturer": "SampleHealth Pharma A",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "ClavSample 625 (Sample)",
-        "generic_name": "Amoxicillin / Clavulanate",
-        "active_ingredients": "Amoxicillin + Clavulanic Acid",
-        "strength": "500 mg / 125 mg",
-        "dosage_form": "Film-Coated Tablet",
-        "manufacturer": "DemoBio Labs C",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "GlucoDemo XR 500 (Sample)",
-        "generic_name": "Metformin",
-        "active_ingredients": "Metformin Hydrochloride",
-        "strength": "500 mg",
-        "dosage_form": "Extended-Release Tablet",
-        "manufacturer": "SampleCare Generics B",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "MetSample SR 500 (Sample)",
-        "generic_name": "Metformin",
-        "active_ingredients": "Metformin Hydrochloride",
-        "strength": "500 mg",
-        "dosage_form": "Sustained-Release Tablet",
-        "manufacturer": "Illustrative MedCorp D",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "NorvaDemo 5 (Sample)",
-        "generic_name": "Amlodipine",
-        "active_ingredients": "Amlodipine Besylate",
-        "strength": "5 mg",
-        "dosage_form": "Oral Tablet",
-        "manufacturer": "SampleHealth Pharma A",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "AmloSample 5 (Sample)",
-        "generic_name": "Amlodipine",
-        "active_ingredients": "Amlodipine Besylate",
-        "strength": "5 mg",
-        "dosage_form": "Tablet",
-        "manufacturer": "DemoBio Labs C",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "NexDemo 40 (Sample)",
-        "generic_name": "Esomeprazole",
-        "active_ingredients": "Esomeprazole Magnesium",
-        "strength": "40 mg",
-        "dosage_form": "Delayed-Release Capsule",
-        "manufacturer": "Illustrative MedCorp D",
-        "route": "Oral",
-    },
-    {
-        "brand_name": "EsomeSample 40 (Sample)",
-        "generic_name": "Esomeprazole",
-        "active_ingredients": "Esomeprazole Magnesium",
-        "strength": "40 mg",
-        "dosage_form": "Enteric-Coated Capsule",
-        "manufacturer": "SampleCare Generics B",
-        "route": "Oral",
-    },
-]
+DEMO_CSV = Path(__file__).resolve().parent.parent / "data" / "demo_medicines.csv"
 
 
-def seed_sample_medicines(db: Session) -> int:
-    """Populate the database with 10 illustrative sample records if empty.
+def _clean(value: Optional[str]) -> Optional[str]:
+    value = (value or "").strip()
+    return value or None
 
-    Returns the number of inserted rows.
+
+def _parse_mrp(value: Optional[str]) -> Optional[float]:
+    try:
+        return float(value) if value not in (None, "") else None
+    except ValueError:
+        return None
+
+
+def build_medicine(row: Dict[str, str], source: str, is_sample: bool, data_note: Optional[str]) -> Medicine:
+    """Create a Medicine from a CSV row, computing the matching keys."""
+    parts = comp.parse_composition(row["composition"])
+    brand = row["brand_name"].strip()
+    dosage_form = (row.get("dosage_form") or "").strip() or "Not specified"
+    manufacturer = _clean(row.get("manufacturer"))
+
+    return Medicine(
+        brand_name=brand,
+        composition=comp.composition_label(parts),
+        strength=comp.strength_label(parts),
+        dosage_form=dosage_form,
+        release_type=comp.normalise_release(row.get("release_type")),
+        route=_clean(row.get("route")),
+        manufacturer=manufacturer,
+        marketer=_clean(row.get("marketer")),
+        pack_size=_clean(row.get("pack_size")),
+        mrp=_parse_mrp(row.get("mrp")),
+        source=source,
+        registry_id=_clean(row.get("registry_id")),
+        last_updated=_clean(row.get("last_updated")),
+        is_sample=is_sample,
+        data_note=data_note,
+        ingredient_key=comp.ingredient_key(parts),
+        composition_key=comp.composition_key(parts),
+        base_form=comp.base_form(dosage_form),
+        search_text=" ".join(
+            filter(None, [brand.lower(), comp.composition_label(parts).lower(), (manufacturer or "").lower()])
+        ),
+    )
+
+
+def sync_demo_medicines(db: Session) -> int:
+    """Replace all DEMO rows with the contents of the demo CSV.
+
+    Only rows with source == "DEMO" are touched, so registry data loaded
+    later is never affected. Returns the number of rows inserted.
     """
-    existing_count = db.query(Medicine).count()
-    if existing_count > 0:
-        return 0
-
-    records = [
-        Medicine(
-            **item,
-            is_sample=True,
-            data_label=SAMPLE_DATA_LABEL,
-        )
-        for item in ILLUSTRATIVE_SAMPLE_MEDICINES
-    ]
+    db.query(Medicine).filter(Medicine.source == DEMO_SOURCE).delete()
+    with DEMO_CSV.open(newline="", encoding="utf-8") as handle:
+        records = [
+            build_medicine(row, source=DEMO_SOURCE, is_sample=True, data_note=DEMO_NOTE)
+            for row in csv.DictReader(handle)
+            if (row.get("brand_name") or "").strip()
+        ]
     db.add_all(records)
     db.commit()
     return len(records)

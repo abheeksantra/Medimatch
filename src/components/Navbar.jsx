@@ -11,6 +11,14 @@ export default function Navbar({ onNavigate }) {
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
+  // Close the mobile menu with the Escape key
+  useEffect(() => {
+    if (!mobileOpen) return undefined;
+    const onKey = (e) => e.key === 'Escape' && setMobileOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mobileOpen]);
+
   const navLinks = [
     { label: 'Find Medicines', href: '#search-medicines' },
     { label: 'Upload Rx', href: '#upload-rx' },
