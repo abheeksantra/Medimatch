@@ -1,0 +1,173 @@
+import React from 'react';
+import {
+  FileScan,
+  FlaskConical,
+  Scale,
+  Stethoscope,
+  ShieldCheck,
+  CheckCircle2,
+  Sparkles,
+  FileCheck2,
+} from 'lucide-react';
+
+const STEPS = [
+  {
+    step: '01',
+    icon: FileScan,
+    title: 'Search or Upload Rx',
+    description:
+      'Type any prescribed brand name or upload a photo of your handwritten or digital prescription.',
+    badge: 'OCR + Instant Lookup',
+  },
+  {
+    step: '02',
+    icon: FlaskConical,
+    title: 'Identify Active Salts',
+    description:
+      'MediMatch isolates the exact active pharmaceutical ingredient (API), salt form, and milligram strength.',
+    badge: 'Molecular Precision',
+  },
+  {
+    step: '03',
+    icon: Scale,
+    title: 'Compare Bioequivalents',
+    description:
+      'Review verified originator and generic alternatives side-by-side by manufacturer, release profile, and price.',
+    badge: 'Transparent Pricing',
+  },
+  {
+    step: '04',
+    icon: Stethoscope,
+    title: 'Confirm with Confidence',
+    description:
+      'Share your shortlisted alternatives with your doctor or licensed pharmacist for safe, informed approval.',
+    badge: 'Clinical Safety First',
+  },
+];
+
+const TRUST_PILLARS = [
+  {
+    icon: ShieldCheck,
+    title: 'Exact Salt & Strength Parity',
+    detail:
+      'Every alternative is matched strictly on active chemical compound, salt ester, dosage strength, and release profile.',
+  },
+  {
+    icon: FileCheck2,
+    title: 'Regulatory Standards Highlighted',
+    detail:
+      'Clearly surfaces FDA, EMA, Health Canada, and WHO-GMP manufacturing certifications for every listed brand.',
+  },
+  {
+    icon: Sparkles,
+    title: 'Clear Cost-Saving Breakdown',
+    detail:
+      'Spot price differences instantly across identical pack sizes so patients never overpay for the same molecule.',
+  },
+];
+
+export default function HowItWorksSection() {
+  return (
+    <section id="how-it-works" className="bg-white py-16 sm:py-24">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+        {/* Section Heading */}
+        <div className="mx-auto max-w-2xl text-center">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-navy-100 bg-navy-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-navy-700">
+            How MediMatch Works
+          </span>
+          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
+            From prescription to clarity in four simple steps
+          </h2>
+          <p className="mt-3 text-base text-navy-600 sm:text-lg">
+            Designed to turn complex pharmacy labels into clear, actionable comparisons for
+            patients and caregivers.
+          </p>
+        </div>
+
+        {/* 4-Step Cards */}
+        <div className="relative mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          {/* Desktop Connector Line */}
+          <div
+            className="pointer-events-none absolute left-[12%] right-[12%] top-12 hidden h-0.5 bg-gradient-to-r from-navy-100 via-teal-200 to-navy-100 lg:block"
+            aria-hidden="true"
+          />
+
+          {STEPS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div
+                key={item.step}
+                className="group relative flex flex-col rounded-3xl border border-navy-100 bg-white p-6 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-teal-300 hover:shadow-elevated"
+              >
+                <div className="flex items-center justify-between">
+                  <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-900 text-teal-400 shadow-sm transition-colors duration-300 group-hover:bg-teal-600 group-hover:text-white">
+                    <Icon className="h-6 w-6" />
+                  </div>
+                  <span className="font-mono text-sm font-bold text-navy-300 transition-colors group-hover:text-teal-600">
+                    STEP {item.step}
+                  </span>
+                </div>
+
+                <h3 className="mt-5 font-display text-lg font-bold text-navy-900">
+                  {item.title}
+                </h3>
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-navy-600">
+                  {item.description}
+                </p>
+
+                <div className="mt-5 inline-flex w-fit items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+                  <span>{item.badge}</span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {/* Clinical Trust Banner */}
+        <div
+          id="clinical-trust"
+          className="mt-16 overflow-hidden rounded-3xl bg-navy-900 p-6 text-white shadow-elevated sm:p-10"
+        >
+          <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
+            <div className="lg:col-span-4">
+              <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/20 px-3 py-1 text-xs font-semibold text-teal-300">
+                <ShieldCheck className="h-3.5 w-3.5" />
+                Clinical Integrity
+              </span>
+              <h3 className="mt-3 font-display text-2xl font-bold leading-snug text-white sm:text-3xl">
+                Built around safety, bioequivalence, and transparency
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-navy-200">
+                Switching brands should never feel like guesswork. MediMatch highlights every
+                clinical parameter that matters before you talk to your pharmacist.
+              </p>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-3 lg:col-span-8">
+              {TRUST_PILLARS.map((pillar) => {
+                const Icon = pillar.icon;
+                return (
+                  <div
+                    key={pillar.title}
+                    className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm transition-colors hover:border-teal-400/40 hover:bg-white/10"
+                  >
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/20 text-teal-300">
+                      <Icon className="h-5 w-5" />
+                    </div>
+                    <h4 className="mt-4 font-display text-base font-bold text-white">
+                      {pillar.title}
+                    </h4>
+                    <p className="mt-1.5 text-xs leading-relaxed text-navy-200">
+                      {pillar.detail}
+                    </p>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
