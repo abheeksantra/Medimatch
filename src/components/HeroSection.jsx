@@ -68,7 +68,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                   type="text"
                   value={quickQuery}
                   onChange={(e) => setQuickQuery(e.target.value)}
-                  placeholder="Search brand or ingredient (e.g., Dolo 650, Paracetamol, Augmentin)..."
+                  placeholder="Search brand, generic or manufacturer (e.g., Omniclav, Metformin, Cipla)..."
                   className="w-full bg-transparent px-3 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 focus:outline-none sm:text-base"
                   aria-label="Quick search medicine or active ingredient"
                 />

@@ -22,25 +22,25 @@ const STEPS = [
   {
     step: '02',
     icon: FlaskConical,
-    title: 'Check Composition',
+    title: 'Check the Catalogue Record',
     description:
-      'See the listed active ingredients, strength, dosage form and manufacturer for each medicine in the dataset.',
-    badge: 'Composition Lookup',
+      "See each brand's generic formulation, dose form, manufacturer and source details from the C-DAC catalogue.",
+    badge: 'Catalogue Lookup',
   },
   {
     step: '03',
     icon: Scale,
-    title: 'Compare Alternatives',
+    title: 'Open the Comparison Group',
     description:
-      'Review brands with the same active ingredients side by side, with any difference in strength, form or release type highlighted.',
-    badge: 'Explainable Matching',
+      'Review the four brands linked to the same C-DAC generic formulation record side by side, with manufacturer and source details.',
+    badge: 'Catalogue Match',
   },
   {
     step: '04',
     icon: Stethoscope,
     title: 'Confirm with Confidence',
     description:
-      'Share your shortlisted alternatives with your doctor or licensed pharmacist for safe, informed approval.',
+      'A catalogue match is not a substitution decision. Discuss any change with your doctor or licensed pharmacist.',
     badge: 'Clinical Safety First',
   },
 ];
@@ -48,21 +48,21 @@ const STEPS = [
 const TRUST_PILLARS = [
   {
     icon: ShieldCheck,
-    title: 'Transparent Matching Rules',
+    title: 'Transparent Grouping Rule',
     detail:
-      'Alternatives must list the same active ingredients. Differences in strength, dosage form or release type are flagged with a warning.',
+      'Brands are grouped only when they share one C-DAC Generic Identifier. That is a data-linkage rule, not proof of clinical interchangeability.',
   },
   {
     icon: FileCheck2,
     title: 'Clearly Labelled Data',
     detail:
-      'Every record shows its source. Demo records are marked as unverified and are kept separate from registry data.',
+      'Every record shows its C-DAC identifiers and source. Licence status is UNKNOWN in the source, so nothing is shown as regulator-approved. Categories are heuristic demo labels.',
   },
   {
     icon: Sparkles,
     title: 'No Unsupported Claims',
     detail:
-      'Prices, certifications and bioequivalence are not shown unless the source data provides them. Missing values say "Not available".',
+      'The source has no prices, MRP, pack sizes or availability, so none are shown. Clinical text is source metadata, not medical advice.',
   },
 ];
 

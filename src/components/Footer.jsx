@@ -69,8 +69,8 @@ export default function Footer() {
             <div className="col-span-2 sm:col-span-1">
               <h3 className="text-xs font-bold uppercase tracking-wider text-white">Sample Data</h3>
               <p className="mt-3 text-xs leading-relaxed text-navy-300">
-                College project demo. Uses a small demo dataset that has not been verified against
-                the ABDM Drug Registry and contains no prices.
+                College project demo. Uses a 1,200-brand sample of the C-DAC CDCI catalogue.
+                Licence status is unknown in the source, and it contains no prices.
               </p>
               <a
                 href="#search-medicines"
@@ -88,8 +88,8 @@ export default function Footer() {
           <AlertCircle className="h-4 w-4 shrink-0 text-teal-400" />
           <p>
             <strong className="text-white">Medical Disclaimer:</strong> MediMatch is an
-            informational tool using demo data. Medicines that list the same active ingredients
-            are not necessarily interchangeable, and OCR can misread prescriptions. It does not
+            informational tool using catalogue data. Brands that share a C-DAC generic formulation
+            record are not necessarily interchangeable, and OCR can misread prescriptions. It does not
             provide medical advice. Always consult a qualified doctor or pharmacist before
             changing your prescribed medicine, brand or dose.
           </p>

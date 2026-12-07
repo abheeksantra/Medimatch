@@ -1,38 +1,19 @@
-const inrFormatter = new Intl.NumberFormat('en-IN', {
-  style: 'currency',
-  currency: 'INR',
-  minimumFractionDigits: 2,
-});
-
-/** ₹1,23,456.00 style price, or a clear placeholder when no verified price exists. */
-export function formatPrice(mrp) {
-  return typeof mrp === 'number' && Number.isFinite(mrp) ? inrFormatter.format(mrp) : 'Price not available';
-}
-
 export function orNotAvailable(value) {
   return value === null || value === undefined || value === '' ? 'Not available' : value;
 }
 
-export function sourceLabel(medicine) {
-  if (!medicine) return '';
-  if (medicine.is_sample) return 'Demo data · not verified';
-  return medicine.registry_id ? `${medicine.source} · ${medicine.registry_id}` : medicine.source;
+/** Label for brands linked by the same C-DAC Generic Identifier. Not a clinical claim. */
+export const CATALOGUE_MATCH_LABEL = 'Same C-DAC generic formulation record';
+
+/** "2024-04-18" -> "18 Apr 2024" */
+export function formatSourceDate(value) {
+  if (!value) return 'Not available';
+  const d = new Date(`${value}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return value;
+  return d.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 }
 
-export const MATCH_LEVELS = {
-  same_composition_form: {
-    short: 'Same strength & form',
-    label: 'Same ingredients, strength & dosage form',
-    tone: 'same',
-  },
-  different_form_or_release: {
-    short: 'Different form / release',
-    label: 'Same ingredients & strength, different form or release type',
-    tone: 'warn',
-  },
-  different_strength: {
-    short: 'Different strength',
-    label: 'Same ingredients, different strength',
-    tone: 'warn',
-  },
-};
+/** Source "A+B" identifier lists, shown with spacing. */
+export function splitCodes(value) {
+  return value ? value.split('+').join(' + ') : 'Not available';
+}

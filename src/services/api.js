@@ -41,13 +41,43 @@ async function request(path, options = {}) {
   return response.json();
 }
 
-export function searchMedicines(query, { limit = 10, signal } = {}) {
-  const params = new URLSearchParams({ q: query, limit: String(limit) });
-  return request(`/api/medicines/search?${params}`, { signal });
+function toQuery(params) {
+  const search = new URLSearchParams();
+  Object.entries(params).forEach(([key, value]) => {
+    if (value !== undefined && value !== null && String(value).trim() !== '') {
+      search.set(key, String(value));
+    }
+  });
+  return search.toString();
 }
 
-export function getAlternatives(medicineId) {
-  return request(`/api/medicines/${medicineId}/alternatives`);
+/** Paginated catalogue search. Filters: q, brand, generic, product, manufacturer, category. */
+export function listMedicines({ page = 1, pageSize = 20, signal, ...filters } = {}) {
+  const qs = toQuery({ ...filters, page, page_size: pageSize });
+  return request(`/api/medicines?${qs}`, { signal });
+}
+
+/** Autocomplete helper: first `limit` matches for free text. */
+export function searchMedicines(query, { limit = 10, category, signal } = {}) {
+  return listMedicines({ q: query, category, page: 1, pageSize: limit, signal });
+}
+
+/** Brand record with generic formulation, comparison group and associated brands. */
+export function getMedicine(medicineId) {
+  return request(`/api/medicines/${encodeURIComponent(medicineId)}`);
+}
+
+export function getCategories() {
+  return request('/api/medicine-categories');
+}
+
+export function listComparisonGroups({ page = 1, pageSize = 20, signal, ...filters } = {}) {
+  const qs = toQuery({ ...filters, page, page_size: pageSize });
+  return request(`/api/medicine-comparison-groups?${qs}`, { signal });
+}
+
+export function getComparisonGroup(groupId) {
+  return request(`/api/medicine-comparison-groups/${encodeURIComponent(groupId)}`);
 }
 
 export function matchPrescriptionText(text) {

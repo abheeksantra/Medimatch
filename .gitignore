@@ -13,3 +13,17 @@ backend/medimatch.db
 
 # Local Claude Code preview config
 .claude/launch.json
+backend/.pytest_cache/
+.pytest_cache/
+
+# Local PostgreSQL (normally in %LOCALAPPDATA%\MediMatch, guarded here too)
+pgdata/
+pgsql/
+*.log
+superuser-password.txt
+*.db
+*.sqlite3
+
+# C-DAC catalogue source files: redistribution terms unclear, keep local only
+backend/data/cdci/*
+!backend/data/cdci/README.md
