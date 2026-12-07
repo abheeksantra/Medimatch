@@ -1,0 +1,10 @@
+DEMO CLINIC - Sample Medicine List
+For OCR testing only
+Patient: Test Patient   Date: 07/12/2026
+Rx
+1. Dolo 650 — Paracetamol 650 mg tablet
+2. Telma 40 — Telmisartan 40 mg tablet
+3. Glycomet 500 — Metformin 500 mg tablet
+Not valid for treatment
+This document is a synthetic medicine list for testing.
+Page 1 of 1

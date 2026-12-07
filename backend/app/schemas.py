@@ -53,6 +53,12 @@ class MedicineOut(BaseModel):
     source_last_updated_on: Optional[date] = None
     data_source: str
     is_sample: bool = False
+    composition_match: Optional[str] = Field(
+        None, description="Set when the search named an ingredient: same_ingredients | combination"
+    )
+    name_match: Optional[str] = Field(
+        None, description="Set when the search named a C-DAC brand: exact_brand | related_brand"
+    )
 
 
 class MedicineDetailOut(MedicineOut):
@@ -67,11 +73,61 @@ class PageOut(BaseModel):
     total_pages: int
 
 
+class QueryTermOut(BaseModel):
+    text: str
+    alias_type: str  # generic_name | brand_name | synonym | spelling_variant | ocr_variant
+    alias_type_label: str
+    matched_alias: str
+    resolves_to: List[str]
+    in_catalogue: bool
+    source: str
+    source_reference: Optional[str] = None
+    note: Optional[str] = None
+
+
+class SuggestionOut(BaseModel):
+    entered: str
+    suggested: str
+    alias_type: str
+    alias_type_label: str
+    resolves_to: List[str]
+    query: str
+    reason: str
+
+
+class ShorthandOut(BaseModel):
+    entered: str
+    shorthand: str
+    components: List[str]
+    source_reference: str
+
+
+class QueryInterpretationOut(BaseModel):
+    """How the search text was understood. Only approved aliases are used."""
+
+    query: str
+    uses_aliases: bool
+    terms: List[QueryTermOut]
+    ingredients: List[str]
+    also_known_as: List[str]
+    strengths: List[str]
+    dosage_form: Optional[str] = None
+    route: Optional[str] = None
+    release: Optional[str] = None
+    composition: Optional[str] = None  # exact | contains
+    partial_strength: Optional[str] = None
+    shorthand: Optional[ShorthandOut] = None
+    literal_terms: List[str]
+    notes: List[str]
+    suggestion: Optional[SuggestionOut] = None
+
+
 class MedicineListResponse(BaseModel):
     data_notice: str
     pagination: PageOut
     count: int
     medicines: List[MedicineOut]
+    query_interpretation: Optional[QueryInterpretationOut] = None
 
 
 class GroupSummaryOut(BaseModel):
@@ -105,6 +161,7 @@ class GroupListResponse(BaseModel):
     pagination: PageOut
     count: int
     groups: List[GroupListItemOut]
+    query_interpretation: Optional[QueryInterpretationOut] = None
 
 
 class GroupDetailResponse(BaseModel):
@@ -147,29 +204,87 @@ class AlternativesResponse(BaseModel):
     alternatives: List[AlternativeOut]
 
 
+class OcrBox(BaseModel):
+    x0: float
+    y0: float
+    x1: float
+    y1: float
+
+
+class OcrLineIn(BaseModel):
+    text: str = Field(..., max_length=500)
+    confidence: Optional[float] = Field(None, ge=0, le=100)
+    bbox: Optional[OcrBox] = None
+
+
 class PrescriptionMatchRequest(BaseModel):
-    text: str = Field(..., max_length=8000, description="OCR text (optionally corrected by the user)")
+    text: str = Field(..., max_length=8000, description="Prescription text (OCR output, optionally corrected by the user)")
+    ocr_lines: Optional[List[OcrLineIn]] = Field(
+        None, max_length=300, description="Per-line OCR output (text, confidence, bounding box) from the OCR engine"
+    )
+    page_height: Optional[float] = Field(None, gt=0, description="Image height in pixels, for header/footer detection")
 
 
-class LineMatchOut(BaseModel):
-    """A catalogue entry whose name resembles a line of OCR text.
+class ParsedIngredientOut(BaseModel):
+    name: str
+    canonical_name: str
+    salt: Optional[str] = None
+    strength: Optional[str] = None
+    strength_normalised: Optional[str] = None
+    alias_note: Optional[str] = None
+    ocr_corrected_from: Optional[str] = None
 
-    ``text_similarity`` (0-100) only measures how similar the OCR'd characters
-    are to a product/brand/generic name. It says nothing about whether the
-    medicine is correct or clinically equivalent - the user must confirm it.
-    """
 
+class ParsedLineOut(BaseModel):
+    brand: Optional[str] = None
+    brand_in_catalogue: bool
+    brand_note: Optional[str] = None
+    ingredients: List[ParsedIngredientOut]
+    dosage_form: Optional[str] = None
+    dosage_form_source: Optional[str] = None
+    route: Optional[str] = None
+    route_source: Optional[str] = None
+    release: Optional[str] = None
+    release_source: Optional[str] = None
+
+
+class MatchCandidateOut(BaseModel):
     medicine: MedicineOut
-    text_similarity: int
-    compared_with: str  # "brand name" | "generic name"
-    matched_text: str
+    category: str
+    category_label: str
+    reasons: List[str]
+    catalogue_formulation: str
+
+
+class MatchGroupOut(BaseModel):
+    category: str  # exact | different_strength | combination | uncertain
+    label: str
+    help: str
+    total: int
+    candidates: List[MatchCandidateOut]
 
 
 class PrescriptionLineOut(BaseModel):
     text: str
-    matches: List[LineMatchOut]
+    detection: str = "structure"  # structure | known_brand_only (possible medicine line, needs confirmation)
+    ocr_confidence: Optional[int] = None
+    source: str  # ocr | edited | typed
+    parsed: ParsedLineOut
+    review_required: bool
+    review_reasons: List[str]
+    status: str  # exact | different_strength | combination | uncertain | no_match
+    status_label: str
+    excluded_other_formulations: int
+    groups: List[MatchGroupOut]
+
+
+class IgnoredLineOut(BaseModel):
+    text: str
+    reason: str
 
 
 class PrescriptionMatchResponse(BaseModel):
     lines: List[PrescriptionLineOut]
+    ignored_lines: List[IgnoredLineOut]
+    disclaimer: str
     data_notice: str

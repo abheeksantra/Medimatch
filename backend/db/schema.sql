@@ -180,3 +180,104 @@ CREATE INDEX IF NOT EXISTS generics_generic_name_trgm_idx ON generics USING gin 
 ;
 CREATE INDEX IF NOT EXISTS suppliers_supplier_name_trgm_idx ON suppliers USING gin (supplier_name gin_trgm_ops)
 ;
+
+-- ---------------------------------------------------------------------------
+-- Ingredients and aliases (search normalisation)
+--
+-- Derived tables: rebuilt from the C-DAC generic names by app/aliases.py
+-- ("sync"). The source tables above are never modified; generic_name keeps
+-- the exact C-DAC text and these rows only point at it.
+-- ---------------------------------------------------------------------------
+
+-- One row per active moiety, keyed by its canonical (lower-case) name
+CREATE TABLE IF NOT EXISTS ingredients (
+    ingredient_id  BIGSERIAL PRIMARY KEY,
+    canonical_name TEXT NOT NULL UNIQUE CHECK (canonical_name = lower(btrim(canonical_name)) AND canonical_name <> ''),
+    display_name   TEXT NOT NULL,
+    in_catalogue   BOOLEAN NOT NULL DEFAULT FALSE,  -- appears in at least one C-DAC generic
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+)
+;
+
+-- The parsed composition of each C-DAC generic: ingredient + exact strength
+CREATE TABLE IF NOT EXISTS generic_ingredients (
+    generic_id         TEXT NOT NULL REFERENCES generics (generic_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    position           SMALLINT NOT NULL CHECK (position >= 1),
+    ingredient_id      BIGINT NOT NULL REFERENCES ingredients (ingredient_id) ON DELETE RESTRICT,
+    written_name       TEXT NOT NULL,    -- the ingredient text exactly as in generic_name
+    salt               TEXT,
+    strength_key       TEXT,             -- normalised, e.g. '650 mg', '25 mg/mL' (exact, never rounded)
+    strength_number    NUMERIC,          -- the number as written in the C-DAC name, e.g. 650
+    strength_display   TEXT,             -- as written, e.g. '650 mg'
+    PRIMARY KEY (generic_id, position),
+    UNIQUE (generic_id, ingredient_id)
+)
+;
+
+-- Dosage form / route / release class parsed from each generic's dose form
+CREATE TABLE IF NOT EXISTS generic_formulations (
+    generic_id       TEXT PRIMARY KEY REFERENCES generics (generic_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    form_class       TEXT,
+    route_class      TEXT,
+    release_class    TEXT NOT NULL,
+    ingredient_count SMALLINT NOT NULL CHECK (ingredient_count >= 1),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now()
+)
+;
+
+-- Names a user may search with. Each row points at exactly one ingredient or
+-- one C-DAC product. A combination brand (e.g. amoxicillin + clavulanic acid)
+-- is one alias text with one row per ingredient. Only 'approved' rows are
+-- used for search; 'pending' rows wait for human review.
+CREATE TABLE IF NOT EXISTS medicine_aliases (
+    alias_id         BIGSERIAL PRIMARY KEY,
+    alias            TEXT NOT NULL CHECK (btrim(alias) <> ''),
+    alias_normalized TEXT NOT NULL CHECK (alias_normalized = lower(btrim(alias_normalized)) AND alias_normalized <> ''),
+    alias_type       TEXT NOT NULL CHECK (alias_type IN ('generic_name', 'brand_name', 'synonym', 'spelling_variant', 'ocr_variant')),
+    ingredient_id    BIGINT REFERENCES ingredients (ingredient_id) ON DELETE CASCADE,
+    product_id       TEXT REFERENCES products (product_id) ON UPDATE CASCADE ON DELETE CASCADE,
+    source           TEXT NOT NULL CHECK (source IN ('cdci', 'curated')),
+    source_reference TEXT,
+    review_status    TEXT NOT NULL CHECK (review_status IN ('approved', 'pending', 'rejected', 'withdrawn')),
+    notes            TEXT,
+    created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT medicine_aliases_one_target CHECK (num_nonnulls(ingredient_id, product_id) = 1),
+    -- C-DAC product names are brand aliases of their product; curated brand
+    -- aliases (brands not in the catalogue) point at ingredients instead
+    CONSTRAINT medicine_aliases_product_is_cdci_brand CHECK (product_id IS NULL OR (alias_type = 'brand_name' AND source = 'cdci')),
+    CONSTRAINT medicine_aliases_curated_needs_reference CHECK (source = 'cdci' OR source_reference IS NOT NULL),
+    CONSTRAINT medicine_aliases_unique UNIQUE NULLS NOT DISTINCT (alias_normalized, alias_type, ingredient_id, product_id)
+)
+;
+CREATE INDEX IF NOT EXISTS medicine_aliases_normalized_idx ON medicine_aliases (alias_normalized) WHERE review_status = 'approved'
+;
+CREATE INDEX IF NOT EXISTS generic_ingredients_ingredient_idx ON generic_ingredients (ingredient_id)
+;
+
+-- Verified strength shorthand for combination products, e.g. "625 mg" for
+-- amoxicillin 500 mg + clavulanic acid 125 mg. Loaded from the reviewed list
+-- data/aliases/combination_shorthands.csv; only 'approved' rows are used.
+-- Strengths are never added together to guess a shorthand.
+CREATE TABLE IF NOT EXISTS combination_shorthands (
+    shorthand_id      BIGSERIAL PRIMARY KEY,
+    shorthand_key     TEXT NOT NULL,   -- normalised shorthand strength, e.g. '625 mg'
+    shorthand_display TEXT NOT NULL,   -- as written, e.g. '625 mg'
+    ingredient_set    TEXT NOT NULL,   -- sorted canonical names joined by '+'
+    review_status     TEXT NOT NULL CHECK (review_status IN ('approved', 'pending', 'rejected', 'withdrawn')),
+    source_reference  TEXT NOT NULL CHECK (btrim(source_reference) <> ''),
+    notes             TEXT,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT combination_shorthands_unique UNIQUE (ingredient_set, shorthand_key)
+)
+;
+CREATE TABLE IF NOT EXISTS combination_shorthand_components (
+    shorthand_id     BIGINT NOT NULL REFERENCES combination_shorthands (shorthand_id) ON DELETE CASCADE,
+    ingredient_id    BIGINT NOT NULL REFERENCES ingredients (ingredient_id) ON DELETE RESTRICT,
+    strength_key     TEXT NOT NULL,
+    strength_display TEXT NOT NULL,
+    PRIMARY KEY (shorthand_id, ingredient_id)
+)
+;

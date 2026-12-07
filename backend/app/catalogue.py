@@ -70,6 +70,89 @@ def page_info(page: int, page_size: int, total: int) -> dict:
 
 
 # ---------------------------------------------------------------------------
+# Alias-resolved identity filters
+# ---------------------------------------------------------------------------
+
+def identity_filters(resolution, params: dict, generic_col: str) -> list[str]:
+    """SQL conditions on a generic id for a resolved query (see app.aliases).
+
+    Every condition is an IN / EXISTS test on the generic, so a brand is
+    returned at most once however many aliases point at it. Strengths are
+    compared on the exact normalised value; nothing is similarity-scored.
+    """
+    if resolution is None:
+        return []
+    where = []
+    ids = resolution.ingredient_ids
+    if ids:
+        params["ing_ids"] = ids
+        params["ing_n"] = len(ids)
+        exact = "AND gf.ingredient_count = :ing_n" if resolution.composition == "exact" else ""
+        where.append(
+            f"""{generic_col} IN (SELECT gi.generic_id FROM generic_ingredients gi
+                    JOIN generic_formulations gf ON gf.generic_id = gi.generic_id
+                    WHERE gi.ingredient_id = ANY(:ing_ids)
+                    GROUP BY gi.generic_id, gf.ingredient_count
+                    HAVING count(*) = :ing_n {exact})"""
+        )
+    only_resolved = "AND gi.ingredient_id = ANY(:ing_ids)" if ids else ""
+    for i, (iid, key) in enumerate(resolution.component_strengths):  # verified combination shorthand
+        params[f"ci{i}"], params[f"ck{i}"] = iid, key
+        where.append(
+            f"""EXISTS (SELECT 1 FROM generic_ingredients gi WHERE gi.generic_id = {generic_col}
+                    AND gi.ingredient_id = :ci{i} AND gi.strength_key = :ck{i})"""
+        )
+    if resolution.partial_number:  # live search: strength still being typed
+        params["pnum"] = escape_like(resolution.partial_number) + "%"
+        where.append(
+            f"""EXISTS (SELECT 1 FROM generic_ingredients gi WHERE gi.generic_id = {generic_col}
+                    AND trim_scale(gi.strength_number)::text LIKE :pnum {only_resolved})"""
+        )
+    for i, strength in enumerate(resolution.strengths):
+        params[f"sk{i}"] = strength.canonical()
+        where.append(
+            f"""EXISTS (SELECT 1 FROM generic_ingredients gi WHERE gi.generic_id = {generic_col}
+                    AND gi.strength_key = :sk{i} {only_resolved})"""
+        )
+    for i, number in enumerate(resolution.bare_numbers):
+        params[f"sn{i}"] = number
+        where.append(
+            f"""EXISTS (SELECT 1 FROM generic_ingredients gi WHERE gi.generic_id = {generic_col}
+                    AND gi.strength_number = :sn{i} {only_resolved})"""
+        )
+    for attr, column in (("form", "form_class"), ("route", "route_class"), ("release", "release_class")):
+        value = getattr(resolution, attr)
+        if value:
+            params[f"f_{attr}"] = value
+            where.append(
+                f"EXISTS (SELECT 1 FROM generic_formulations gf WHERE gf.generic_id = {generic_col} AND gf.{column} = :f_{attr})"
+            )
+    return where
+
+
+def brand_filters(resolution, params: dict, product_col: str) -> list[str]:
+    """Exact C-DAC brand names: that product, or a brand name that extends it
+    ("Telast H", "Telast-AM"). A name that only contains it ("Montelast") is not a match."""
+    where = []
+    for i, name in enumerate(resolution.brand_names if resolution else []):
+        params[f"bn{i}"] = name
+        params[f"bnw{i}"] = escape_like(name) + " %"
+        params[f"bnh{i}"] = escape_like(name) + "-%"
+        where.append(f"(lower({product_col}) = :bn{i} OR lower({product_col}) LIKE :bnw{i} OR lower({product_col}) LIKE :bnh{i})")
+    return where
+
+
+def _ingredient_counts(conn: Connection, generic_ids: list[str]) -> dict[str, int]:
+    if not generic_ids:
+        return {}
+    rows = conn.execute(
+        text("SELECT generic_id, ingredient_count FROM generic_formulations WHERE generic_id = ANY(:ids)"),
+        {"ids": list(set(generic_ids))},
+    ).all()
+    return {g: n for g, n in rows}
+
+
+# ---------------------------------------------------------------------------
 # Row -> dict helpers
 # ---------------------------------------------------------------------------
 
@@ -135,11 +218,16 @@ def search_medicines(
     category: Optional[str] = None,
     page: int = 1,
     page_size: int = 20,
+    resolution=None,
 ) -> tuple[list[dict], int]:
     where: list[str] = []
     params: dict[str, Any] = {}
 
-    terms = (q or "").split()[:MAX_TERMS]
+    # With a resolved query, recognised names become identity filters and only
+    # the remaining words are matched literally.
+    terms = (resolution.literal_terms if resolution else (q or "").split())[:MAX_TERMS]
+    where += identity_filters(resolution, params, "g.generic_id")
+    where += brand_filters(resolution, params, "p.product_name")
     for i, term in enumerate(terms):
         # Every word must appear in at least one of the searchable names
         where.append(
@@ -170,19 +258,40 @@ def search_medicines(
         limit=page_size,
         offset=(page - 1) * page_size,
     )
+    composition_rank = ""
+    if resolution is not None and resolution.brand_names:
+        params["exact_brands"] = resolution.brand_names
+        composition_rank += "CASE WHEN lower(p.product_name) = ANY(:exact_brands) THEN 0 ELSE 1 END,"
+    if resolution is not None and resolution.ingredient_ids:
+        composition_rank += """(SELECT CASE WHEN gf.ingredient_count = :ing_n THEN 0 ELSE 1 END
+                                FROM generic_formulations gf WHERE gf.generic_id = g.generic_id),"""
+    # Names that start with a searched word rank above names that only contain it
+    params["word0"] = f"% {escape_like(terms[0].lower())}%" if terms else "%"
     rows = conn.execute(
         text(
             f"""{_MEDICINE_SELECT} {where_sql}
-            ORDER BY CASE WHEN b.brand_name ILIKE :prefix THEN 0
+            ORDER BY {composition_rank}
+                     CASE WHEN b.brand_name ILIKE :prefix THEN 0
                           WHEN p.product_name ILIKE :prefix THEN 1
                           WHEN g.generic_name ILIKE :prefix THEN 2
-                          ELSE 3 END,
+                          WHEN (' ' || lower(p.product_name)) LIKE :word0 THEN 3
+                          WHEN (' ' || lower(b.brand_name)) LIKE :word0 THEN 4
+                          ELSE 5 END,
                      lower(b.brand_name), b.brand_id
             LIMIT :limit OFFSET :offset"""
         ),
         params,
     ).mappings().all()
-    return [medicine_from_row(r) for r in rows], total
+    medicines = [medicine_from_row(r) for r in rows]
+    if resolution is not None and resolution.ingredient_ids:
+        counts = _ingredient_counts(conn, [m["generic"]["id"] for m in medicines])
+        n = len(resolution.ingredient_ids)
+        for m in medicines:
+            m["composition_match"] = "same_ingredients" if counts.get(m["generic"]["id"]) == n else "combination"
+    if resolution is not None and resolution.brand_names:
+        for m in medicines:
+            m["name_match"] = "exact_brand" if m["product_name"].lower() in resolution.brand_names else "related_brand"
+    return medicines, total
 
 
 def get_medicine(conn: Connection, brand_id: str) -> Optional[dict]:
@@ -249,10 +358,16 @@ def search_groups(
     category: Optional[str] = None,
     page: int = 1,
     page_size: int = 20,
+    resolution=None,
 ) -> tuple[list[dict], int]:
     where: list[str] = []
     params: dict[str, Any] = {}
-    for i, term in enumerate((q or "").split()[:MAX_TERMS]):
+    where += identity_filters(resolution, params, "cg.generic_id")
+    for clause in brand_filters(resolution, params, "p3.product_name"):
+        where.append(f"""EXISTS (SELECT 1 FROM comparison_group_brands m3 JOIN brands b3 ON b3.brand_id = m3.brand_id
+                    JOIN products p3 ON p3.product_id = b3.product_id WHERE m3.group_id = cg.group_id AND {clause})""")
+    terms = resolution.literal_terms if resolution else (q or "").split()
+    for i, term in enumerate(terms[:MAX_TERMS]):
         where.append(
             f"""(g.generic_name ILIKE :t{i} OR EXISTS (
                     SELECT 1 FROM comparison_group_brands m2

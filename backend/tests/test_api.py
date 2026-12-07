@@ -156,9 +156,9 @@ def test_legacy_search_and_alternatives(client):
 
 
 def test_prescription_match_uses_catalogue(client):
-    body = client.post("/api/prescription/match", json={"text": "1. Tab Omniclav 625\nTab Levoflox 500 1-0-0"}).json()
-    names = [m["medicine"]["product_name"].lower() for line in body["lines"] for m in line["matches"]]
-    assert any("omniclav" in n for n in names)
+    body = client.post("/api/prescription/match", json={"text": "1. Levofloxacin 500 mg tablet"}).json()
+    exact = [c for g in body["lines"][0]["groups"] if g["category"] == "exact" for c in g["candidates"]]
+    assert exact and all(c["catalogue_formulation"] == "Levofloxacin 500 mg oral tablet" for c in exact)
 
 
 def test_no_invented_commercial_fields(client):

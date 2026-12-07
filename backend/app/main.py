@@ -6,13 +6,16 @@ from typing import Optional
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import InterfaceError, OperationalError
 
+from . import aliases as al
 from . import catalogue as cat
 from .catalogue_db import apply_schema, wait_for_database
 from .database import get_conn, get_engine
-from .matching import match_prescription_text
+from .rx_matcher import match_prescription
+from .rx_parser import OcrLine
 from .schemas import (
     AlternativeOut,
     AlternativesResponse,
@@ -42,6 +45,15 @@ async def lifespan(_app: FastAPI):
         brand_count = cat.counts(conn)["brands"]
     if brand_count == 0:
         log.warning("Catalogue is empty. Run backend\\scripts\\import-catalogue.ps1")
+    else:
+        with engine.begin() as conn:
+            alias_count = conn.execute(text("SELECT count(*) FROM medicine_aliases")).scalar_one()
+            if alias_count == 0:  # first start after the alias tables were added
+                try:
+                    al.sync_aliases(conn)
+                    log.info("Built medicine aliases from the catalogue")
+                except al.AliasSyncError as exc:
+                    log.warning("Alias sync refused (search falls back to plain names): %s", exc)
     yield
 
 
@@ -103,6 +115,31 @@ def health(conn: Connection = Depends(get_conn)):
 # Medicines
 # ---------------------------------------------------------------------------
 
+def _resolve(conn: Connection, q: Optional[str], composition: Optional[str], partial: bool = False):
+    """Resolve approved aliases in the search text before querying the catalogue."""
+    if not q or not q.strip():
+        return None, None
+    index = al.load_alias_index(conn)
+    if index.empty:
+        return None, None  # aliases not built yet: plain name search, as before
+    return al.resolve_query(q, index, composition, partial), index
+
+
+def _with_interpretation(body: dict, resolution, index, total: int) -> dict:
+    if resolution is not None:
+        if total == 0:
+            resolution.suggestion = al.suggest_correction(resolution, index)
+            if resolution.partial_number:
+                resolution.notes.append("No strength starting with that number yet: keep typing.")
+            elif resolution.ingredient_ids and (resolution.strengths or resolution.bare_numbers):
+                resolution.notes.append(
+                    "No catalogue record has this exact ingredient strength. Strengths are never rounded or added "
+                    "together; a single strength for a combination is only understood when it is a verified shorthand."
+                )
+        body["query_interpretation"] = al.interpretation(resolution, index)
+    return body
+
+
 @app.get("/api/medicines", response_model=MedicineListResponse, tags=["Medicines"])
 def list_medicines(
     q: Optional[str] = Query(None, max_length=100, description="Words matched against brand, product, generic and manufacturer names"),
@@ -111,38 +148,46 @@ def list_medicines(
     product: Optional[str] = Query(None, max_length=100),
     manufacturer: Optional[str] = Query(None, max_length=100),
     category: Optional[str] = Query(None, max_length=100),
+    composition: Optional[str] = Query(
+        None, pattern="^(exact|contains)$",
+        description="When an ingredient is recognised: 'exact' = only that ingredient set, 'contains' = combinations too",
+    ),
+    partial: bool = Query(False, description="Live search while typing: a trailing number is an unfinished strength"),
     paging: tuple[int, int] = Depends(_page_params),
     conn: Connection = Depends(get_conn),
 ):
     page, page_size = paging
+    resolution, index = _resolve(conn, q, composition, partial)
     medicines, total = cat.search_medicines(
         conn, q=q, brand=brand, generic=generic, product=product, manufacturer=manufacturer,
-        category=category, page=page, page_size=page_size,
+        category=category, page=page, page_size=page_size, resolution=resolution,
     )
-    return {
+    return _with_interpretation({
         "data_notice": cat.DATA_NOTICE,
         "pagination": cat.page_info(page, page_size, total),
         "count": len(medicines),
         "medicines": medicines,
-    }
+    }, resolution, index, total)
 
 
 @app.get("/api/medicines/search", response_model=MedicineListResponse, tags=["Medicines"])
 def search_medicines(
     q: str = Query("", max_length=100),
     limit: int = Query(10, ge=1, le=50),
+    partial: bool = Query(False, description="Live search while typing: a trailing number is an unfinished strength"),
     conn: Connection = Depends(get_conn),
 ):
     """Kept for compatibility: same as ``/api/medicines?q=...&page_size=limit``."""
     if not q.strip():
         return {"data_notice": cat.DATA_NOTICE, "pagination": cat.page_info(1, limit, 0), "count": 0, "medicines": []}
-    medicines, total = cat.search_medicines(conn, q=q, page=1, page_size=limit)
-    return {
+    resolution, index = _resolve(conn, q, None, partial)
+    medicines, total = cat.search_medicines(conn, q=q, page=1, page_size=limit, resolution=resolution)
+    return _with_interpretation({
         "data_notice": cat.DATA_NOTICE,
         "pagination": cat.page_info(1, limit, total),
         "count": len(medicines),
         "medicines": medicines,
-    }
+    }, resolution, index, total)
 
 
 @app.get("/api/medicine-categories", response_model=CategoryListResponse, tags=["Medicines"])
@@ -206,13 +251,14 @@ def list_comparison_groups(
     conn: Connection = Depends(get_conn),
 ):
     page, page_size = paging
-    groups, total = cat.search_groups(conn, q=q, category=category, page=page, page_size=page_size)
-    return {
+    resolution, index = _resolve(conn, q, None)
+    groups, total = cat.search_groups(conn, q=q, category=category, page=page, page_size=page_size, resolution=resolution)
+    return _with_interpretation({
         "data_notice": cat.DATA_NOTICE,
         "pagination": cat.page_info(page, page_size, total),
         "count": len(groups),
         "groups": groups,
-    }
+    }, resolution, index, total)
 
 
 @app.get("/api/medicine-comparison-groups/{group_id}", response_model=GroupDetailResponse, tags=["Comparison groups"])
@@ -230,17 +276,47 @@ def get_comparison_group(
 # Prescription text lookup
 # ---------------------------------------------------------------------------
 
-@app.post("/api/prescription/match", response_model=PrescriptionMatchResponse, tags=["Prescription"])
-def match_prescription(payload: PrescriptionMatchRequest, conn: Connection = Depends(get_conn)):
-    """Look up catalogue entries whose names resemble lines of OCR text.
+HEADER_FOOTER_BAND = 0.08  # top/bottom 8% of the page
 
-    The similarity score compares characters only. Users must confirm each
-    suggestion against their prescription.
+
+def _ocr_lines(payload: PrescriptionMatchRequest) -> list[OcrLine]:
+    """Pair each submitted text line with its OCR confidence and page position.
+
+    Lines the user typed or edited have no OCR line with identical text, so they
+    carry no confidence and are marked as edited/typed.
     """
-    return PrescriptionMatchResponse(
-        lines=match_prescription_text(conn, payload.text),
-        data_notice=(
-            "Text similarity compares the OCR text with names in the catalogue. It does not "
-            "confirm the medicine. Check every suggestion against the original prescription."
-        ),
-    )
+    norm = lambda t: " ".join(t.split()).lower()  # noqa: E731
+    by_text = {}
+    for ocr in payload.ocr_lines or []:
+        by_text.setdefault(norm(ocr.text), ocr)
+    lines = []
+    for raw in payload.text.splitlines()[:300]:
+        if not raw.strip():
+            continue
+        ocr = by_text.get(norm(raw))
+        if ocr is None:
+            lines.append(OcrLine(raw, source="edited" if payload.ocr_lines else "typed"))
+            continue
+        position = None
+        if ocr.bbox and payload.page_height:
+            if ocr.bbox.y1 <= payload.page_height * HEADER_FOOTER_BAND:
+                position = "header"
+            elif ocr.bbox.y0 >= payload.page_height * (1 - HEADER_FOOTER_BAND):
+                position = "footer"
+            else:
+                position = "body"
+        lines.append(OcrLine(raw, confidence=ocr.confidence, position=position, source="ocr"))
+    return lines
+
+
+@app.post("/api/prescription/match", response_model=PrescriptionMatchResponse, tags=["Prescription"])
+def match_prescription_endpoint(payload: PrescriptionMatchRequest, conn: Connection = Depends(get_conn)):
+    """Extract prescription entries from OCR text and match them strictly against the catalogue.
+
+    Only lines that are structurally medicine entries are parsed. Each entry is
+    matched on ingredient identity, the exact ingredient set, strength, dosage
+    form, route and release type. Results are catalogue matches, not medical
+    advice or substitution recommendations.
+    """
+    result = match_prescription(conn, _ocr_lines(payload))
+    return {**result, "data_notice": cat.DATA_NOTICE}

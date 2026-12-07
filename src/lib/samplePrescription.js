@@ -2,11 +2,12 @@
 // The real OCR engine then reads this image, so the demo always has a reliable,
 // clearly labelled example without needing a photo of a real prescription.
 
+// Synthetic lines (brand, ingredient, strength, form), the same as
+// backend/tests/fixtures/synthetic_prescription.txt.
 const SAMPLE_LINES = [
-  '1. Tab. Dolo 650 - 1 tab TDS after food x 3 days',
-  '2. Tab. Augmentin 625 Duo - 1 tab BD x 5 days',
-  '3. Tab. Pan 40 - 1 tab OD before breakfast x 5 days',
-  '4. Tab. Montair LC - 1 tab HS x 10 days',
+  '1. Dolo 650 - Paracetamol 650 mg tablet',
+  '2. Telma 40 - Telmisartan 40 mg tablet',
+  '3. Glycomet 500 - Metformin 500 mg tablet',
 ];
 
 export function createSamplePrescriptionImage() {

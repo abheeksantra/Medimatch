@@ -1,0 +1,38 @@
+alias,alias_type,ingredients,review_status,source_reference,notes
+Paracetamol,synonym,acetaminophen,approved,INN/BAN vs USAN name of the same active moiety,
+Glibenclamide,synonym,glyburide,approved,INN/BAN vs USAN name of the same active moiety,
+Salbutamol,synonym,albuterol,approved,INN/BAN vs USAN name of the same active moiety,
+Levosalbutamol,synonym,levalbuterol,approved,INN/BAN vs USAN name of the same active moiety,
+Adrenaline,synonym,epinephrine,approved,INN/BAN vs USAN name of the same active moiety,
+Noradrenaline,synonym,norepinephrine,approved,INN/BAN vs USAN name of the same active moiety,
+Frusemide,synonym,furosemide,approved,Former BAN of the same active moiety,
+Lignocaine,synonym,lidocaine,approved,Former BAN of the same active moiety,
+Amoxycillin,synonym,amoxicillin,approved,Former BAN of the same active moiety,
+Clavulanate,synonym,clavulanic acid,approved,Salt/anion name of the same active moiety,
+Cephalexin,synonym,cefalexin,approved,USAN vs INN name of the same active moiety,
+Rifampin,synonym,rifampicin,approved,USAN vs INN name of the same active moiety,
+Cyclosporine,synonym,ciclosporin,approved,USAN vs INN name of the same active moiety,
+Chlorphenamine,synonym,chlorpheniramine,approved,INN vs USAN name of the same active moiety,
+Beclometasone,synonym,beclomethasone,approved,INN vs USAN name of the same active moiety,
+Sulphamethoxazole,synonym,sulfamethoxazole,approved,Former BAN of the same active moiety,
+Oestradiol,synonym,estradiol,approved,Former BAN of the same active moiety,
+Mesalazine,synonym,mesalamine,approved,INN vs USAN name of the same active moiety,
+Glyceryl trinitrate,synonym,nitroglycerin,approved,BAN vs USAN name of the same active moiety,
+Thyroxine,synonym,levothyroxine,approved,Common name of the same active moiety,
+Dicycloverine,synonym,dicyclomine,approved,INN vs USAN name of the same active moiety,
+Hyoscine butylbromide,synonym,butylscopolamine,approved,BAN vs INN name of the same active moiety,
+Ethamsylate,synonym,etamsylate,approved,Former BAN of the same active moiety,
+Accutane,brand_name,isotretinoin,approved,Example given by the project owner on 2026-12-07: Accutane is an isotretinoin brand,Not a C-DAC catalogue brand; resolves to the ingredient only
+Tylenol,brand_name,acetaminophen,pending,Proposed by developer; needs pharmacist review,Not a C-DAC catalogue brand
+Panadol,brand_name,acetaminophen,pending,Proposed by developer; needs pharmacist review,Not a C-DAC catalogue brand
+Augmentin,brand_name,amoxicillin+clavulanic acid,pending,Proposed by developer; needs pharmacist review,Not a C-DAC catalogue brand; combination product
+Glucophage,brand_name,metformin,pending,Proposed by developer; needs pharmacist review,Not a C-DAC catalogue brand
+Lipitor,brand_name,atorvastatin,pending,Proposed by developer; needs pharmacist review,Not a C-DAC catalogue brand
+Paracetmol,spelling_variant,acetaminophen,approved,Common misspelling; sync checks it is unambiguous,
+Paracetemol,spelling_variant,acetaminophen,approved,Common misspelling; sync checks it is unambiguous,
+Amoxicilin,spelling_variant,amoxicillin,approved,Common misspelling; sync checks it is unambiguous,
+Metformine,spelling_variant,metformin,approved,Common misspelling; sync checks it is unambiguous,
+Rnetformin,ocr_variant,metformin,approved,OCR confusion rn -> m; sync checks it is unambiguous,
+Paracetarnol,ocr_variant,acetaminophen,approved,OCR confusion rn -> m; sync checks it is unambiguous,
+Telrnisartan,ocr_variant,telmisartan,approved,OCR confusion rn -> m; sync checks it is unambiguous,
+Arnoxicillin,ocr_variant,amoxicillin,approved,OCR confusion rn -> m; sync checks it is unambiguous,

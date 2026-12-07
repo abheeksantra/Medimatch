@@ -1,0 +1,85 @@
+// End-to-end check: prescription image -> Tesseract OCR -> /api/prescription/match.
+// Uses the same OCR call and payload builder as the browser upload flow.
+//
+//   node scripts/e2e-prescription.mjs [image.png] [--api http://127.0.0.1:8000]
+//
+// Needs the backend running (backend/run.ps1). The first run downloads the
+// English OCR language data. Exit code 0 = all checks passed.
+import { readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { createWorker } from 'tesseract.js';
+import { ocrLinesFromResult, buildMatchPayload } from '../src/lib/ocrPayload.js';
+
+const args = process.argv.slice(2);
+const apiIdx = args.indexOf('--api');
+const API = apiIdx >= 0 ? args.splice(apiIdx, 2)[1] : 'http://127.0.0.1:8000';
+const imagePath =
+  args[0] || fileURLToPath(new URL('../backend/tests/fixtures/synthetic_prescription.png', import.meta.url));
+
+const image = readFileSync(imagePath);
+const pageHeight = image.readUInt32BE(20); // PNG IHDR height
+
+// Cache the language data outside the repository
+const worker = await createWorker('eng', 1, { cachePath: join(tmpdir(), 'medimatch-tesseract') });
+const { data } = await worker.recognize(image, {}, { blocks: true });
+await worker.terminate();
+
+const ocrLines = ocrLinesFromResult(data);
+const text = (data.text || '').trim();
+console.log(`OCR: ${ocrLines.length} lines, overall confidence ${Math.round(data.confidence)}%`);
+
+const res = await fetch(`${API}/api/prescription/match`, {
+  method: 'POST',
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify(buildMatchPayload(text, ocrLines, pageHeight)),
+});
+if (!res.ok) {
+  console.error(`API ${res.status}: ${await res.text()}`);
+  process.exit(2);
+}
+const body = await res.json();
+
+const names = (line, cat) =>
+  new Set((line?.groups.find((g) => g.category === cat)?.candidates || []).map((c) => c.medicine.product_name));
+const everything = (line) => new Set(line?.groups.flatMap((g) => g.candidates.map((c) => c.medicine.product_name)));
+const byBrand = (b) => body.lines.find((l) => l.parsed.brand === b);
+
+for (const line of body.lines) {
+  console.log(`\n[${line.status_label}] ${line.text}  (OCR ${line.ocr_confidence ?? '-'}%)`);
+  for (const g of line.groups) {
+    console.log(`  ${g.label} (${g.total}): ${g.candidates.map((c) => c.medicine.product_name).join(', ')}`);
+  }
+  if (line.review_required) console.log(`  review: ${line.review_reasons.join(' | ')}`);
+}
+console.log('\nIgnored:');
+for (const i of body.ignored_lines) console.log(`  - ${i.text}  [${i.reason}]`);
+
+const dolo = byBrand('Dolo 650');
+const telma = byBrand('Telma 40');
+const glyco = byBrand('Glycomet 500');
+const ignoredText = body.ignored_lines.map((i) => i.text.toLowerCase()).join(' | ');
+const checks = [
+  ['exactly three medicine lines extracted', body.lines.length === 3],
+  ['Dolo 650: Parafizz is an exact match', names(dolo, 'exact').has('Parafizz')],
+  ['Dolo 650: Paracad, Paratas only under different strength',
+    ['Paracad', 'Paratas'].every((n) => names(dolo, 'different_strength').has(n) && !names(dolo, 'exact').has(n))],
+  ['Telma 40: Telast, Telgard, Telstat exact', ['Telast', 'Telgard', 'Telstat'].every((n) => names(telma, 'exact').has(n))],
+  ['Glycomet 500: Zomet exact', names(glyco, 'exact').has('Zomet')],
+  ['Glycomet 500: Metfor-g is a combination, not exact',
+    names(glyco, 'combination').has('Metfor-g') && !names(glyco, 'exact').has('Metfor-g')],
+  ['Glycomet 500: Metolar (metoprolol) rejected', !everything(glyco).has('Metolar')],
+  ['header, watermark and footer ignored',
+    ['demo clinic', 'not valid for treatment', 'page 1 of 1'].every((s) => ignoredText.includes(s))],
+  ['no similarity percentages in the response', !JSON.stringify(body).includes('similarity')],
+];
+
+console.log('');
+let failed = 0;
+for (const [label, ok] of checks) {
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${label}`);
+  if (!ok) failed += 1;
+}
+console.log(`\n${checks.length - failed}/${checks.length} end-to-end checks passed`);
+process.exit(failed ? 1 : 0);

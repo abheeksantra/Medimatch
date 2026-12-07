@@ -51,6 +51,105 @@ function LicenceBadge({ status }) {
   );
 }
 
+const ALIAS_TYPE_STYLES = {
+  generic_name: 'border-accent-line bg-accent-soft text-accent-strong',
+  synonym: 'border-accent-line bg-accent-soft text-accent-strong',
+  brand_name: 'border-line-strong bg-subtle text-ink-soft',
+  spelling_variant: 'border-warn-line bg-warn-soft text-warn',
+  ocr_variant: 'border-warn-line bg-warn-soft text-warn',
+};
+
+// How the backend read the search text: recognised names (and what kind of
+// name each is), exact strength / form filters, and a spelling suggestion
+// that is only applied when the user clicks it.
+function QueryInterpretation({ interp, onSearch }) {
+  if (!interp) return null;
+  const filters = [
+    ...interp.strengths.map((s) => `Strength ${s}`),
+    interp.dosage_form && `Form: ${interp.dosage_form}`,
+    interp.route && `Route: ${interp.route}`,
+    interp.release && `Release: ${interp.release}`,
+  ].filter(Boolean);
+  const hasContent =
+    interp.terms.length || filters.length || interp.notes.length || interp.suggestion || interp.also_known_as.length;
+  if (!hasContent) return null;
+
+  return (
+    <div className="mt-4 space-y-2.5 rounded-2xl border border-line bg-subtle/60 px-4 py-3 text-xs" aria-live="polite">
+      {interp.suggestion && (
+        <div className="flex flex-wrap items-center gap-2 rounded-xl border border-warn-line bg-warn-soft px-3 py-2 text-warn">
+          <AlertTriangle className="h-4 w-4 shrink-0 text-warn-icon" />
+          <span>
+            No catalogue name matches “{interp.suggestion.entered}”. Did you mean{' '}
+            <strong>{interp.suggestion.suggested}</strong>
+            {interp.suggestion.resolves_to.length > 0 &&
+              interp.suggestion.resolves_to[0] !== interp.suggestion.suggested &&
+              ` (${interp.suggestion.resolves_to.join(' + ')})`}
+            ?
+          </span>
+          <button
+            type="button"
+            onClick={() => onSearch(interp.suggestion.query)}
+            className="rounded-lg bg-primary px-2.5 py-1 font-semibold text-on-primary hover:bg-accent"
+          >
+            Search “{interp.suggestion.query}”
+          </button>
+        </div>
+      )}
+
+      {interp.terms.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-semibold text-faint">Searching for:</span>
+          {interp.terms.map((t, idx) => (
+            <span
+              key={`${t.text}-${idx}`}
+              title={[t.note, t.source_reference && `Source: ${t.source_reference}`].filter(Boolean).join(' ')}
+              className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 font-semibold ${
+                ALIAS_TYPE_STYLES[t.alias_type] || ALIAS_TYPE_STYLES.brand_name
+              }`}
+            >
+              {t.text}
+              {t.resolves_to.length > 0 && t.resolves_to.join(' + ').toLowerCase() !== t.text.toLowerCase() && (
+                <>
+                  <ArrowRight className="h-3 w-3" />
+                  {t.resolves_to.join(' + ')}
+                </>
+              )}
+              <span className="font-normal opacity-80">· {t.alias_type_label}</span>
+            </span>
+          ))}
+          {filters.map((f) => (
+            <span key={f} className="rounded-full border border-line-strong bg-card px-2.5 py-0.5 font-semibold text-ink-soft">
+              {f}
+            </span>
+          ))}
+          {interp.composition && (
+            <span className="rounded-full border border-line bg-card px-2.5 py-0.5 text-muted">
+              {interp.composition === 'exact' ? 'Same ingredients only' : 'Including combination products'}
+            </span>
+          )}
+        </div>
+      )}
+      {interp.terms.length === 0 && filters.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {filters.map((f) => (
+            <span key={f} className="rounded-full border border-line-strong bg-card px-2.5 py-0.5 font-semibold text-ink-soft">
+              {f}
+            </span>
+          ))}
+        </div>
+      )}
+
+      {[...interp.terms.map((t) => t.note).filter(Boolean), ...interp.also_known_as, ...interp.notes].map((note) => (
+        <p key={note} className="flex items-start gap-1.5 text-muted">
+          <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent" />
+          {note}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function CategoryBadge({ category }) {
   if (!category) return null;
   return (
@@ -196,7 +295,7 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
             <article
               key={b.id}
               className={`flex flex-col justify-between rounded-2xl border p-4 transition-all ${
-                active ? 'border-teal-500 bg-teal-50/40 ring-2 ring-teal-500/20' : 'border-navy-100 bg-white hover:border-teal-400'
+                active ? 'border-accent bg-accent-soft/40 ring-2 ring-accent/20' : 'border-line bg-card hover:border-accent'
               }`}
             >
               <div>
@@ -277,6 +376,7 @@ export default function MedicineSearchSection({ externalSearch }) {
 
   const [suggestions, setSuggestions] = useState([]);
   const [suggestState, setSuggestState] = useState('idle'); // idle | loading | done | error
+  const [suggestMeta, setSuggestMeta] = useState(null); // query_interpretation of the live search
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [highlighted, setHighlighted] = useState(-1);
 
@@ -344,7 +444,14 @@ export default function MedicineSearchSection({ externalSearch }) {
       const params = { q: q.trim(), category: cat, page, pageSize: RESULTS_PAGE_SIZE };
       const data = mode === 'groups' ? await listComparisonGroups(params) : await listMedicines(params);
       const items = mode === 'groups' ? data.groups : data.medicines;
-      setResults({ mode, q: q.trim(), category: cat, items, pagination: data.pagination });
+      setResults({
+        mode,
+        q: q.trim(),
+        category: cat,
+        items,
+        pagination: data.pagination,
+        interpretation: data.query_interpretation || null,
+      });
       setResultsState('done');
       // A single brand hit opens straight away (e.g. hero search for an exact brand)
       if (autoOpen && mode === 'brands' && data.pagination.total === 1) {
@@ -390,9 +497,10 @@ export default function MedicineSearchSection({ externalSearch }) {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        const data = await searchMedicines(q, { limit: 8, category, signal: controller.signal });
+        const data = await searchMedicines(q, { limit: 8, category, signal: controller.signal, partial: true });
         if (latestQueryRef.current !== q) return;
         setSuggestions(data.medicines);
+        setSuggestMeta(data.query_interpretation || null);
         setHighlighted(data.medicines.length ? 0 : -1);
         setSuggestState('done');
       } catch (err) {
@@ -542,7 +650,11 @@ export default function MedicineSearchSection({ externalSearch }) {
                 {suggestState === 'loading' && 'Searching…'}
                 {suggestState === 'error' && 'Search unavailable'}
                 {suggestState === 'done' &&
-                  (suggestions.length > 0 ? `Top matches (${suggestions.length})` : 'No match in the catalogue')}
+                  (suggestions.length > 0
+                    ? `Top matches (${suggestions.length})`
+                    : suggestMeta?.partial_strength
+                      ? 'Keep typing the strength'
+                      : 'No match in the catalogue')}
               </div>
               {suggestState === 'error' && <p className="px-4 py-4 text-sm text-muted">{errorMessage}</p>}
               {suggestState === 'done' && suggestions.length > 0 && (
@@ -555,7 +667,7 @@ export default function MedicineSearchSection({ externalSearch }) {
                         onClick={() => openMedicine(m.id)}
                         tabIndex={-1}
                         className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors ${
-                          idx === highlighted ? 'bg-teal-50/70' : 'hover:bg-teal-50/60'
+                          idx === highlighted ? 'bg-accent-soft/70' : 'hover:bg-accent-soft/60'
                         }`}
                       >
                         <div>
@@ -568,9 +680,17 @@ export default function MedicineSearchSection({ externalSearch }) {
                   ))}
                 </ul>
               )}
-              {suggestState === 'done' && suggestions.length === 0 && (
-                <p className="px-4 py-5 text-center text-sm text-navy-500">
-                  Nothing found for “{query.trim()}”. Try a generic name or one of the sample searches below.
+              {suggestState === 'done' && suggestions.length === 0 && suggestMeta?.partial_strength && (
+                <p className="px-4 py-5 text-center text-sm text-muted">
+                  No catalogue strength starts with “{suggestMeta.partial_strength}” for this medicine yet. Keep
+                  typing the full strength and unit (for example 40 mg).
+                </p>
+              )}
+              {suggestState === 'done' && suggestions.length === 0 && !suggestMeta?.partial_strength && (
+                <p className="px-4 py-5 text-center text-sm text-muted">
+                  {suggestMeta?.suggestion
+                    ? `Nothing found for “${query.trim()}”. Did you mean ${suggestMeta.suggestion.suggested}? Press Search to see the suggestion.`
+                    : `Nothing found for “${query.trim()}”. Try a generic name or one of the sample searches below.`}
                 </p>
               )}
             </div>
@@ -589,8 +709,8 @@ export default function MedicineSearchSection({ externalSearch }) {
                   onClick={() => submitSearch(chip)}
                   className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-all ${
                     isSelected
-                      ? 'bg-navy-900 text-white shadow-sm'
-                      : 'border border-navy-200 bg-white text-navy-700 hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800'
+                      ? 'bg-primary text-on-primary shadow-sm'
+                      : 'border border-line-strong bg-card text-ink-soft hover:border-accent hover:bg-accent-soft hover:text-accent-strong'
                   }`}
                 >
                   {chip}
@@ -633,8 +753,8 @@ export default function MedicineSearchSection({ externalSearch }) {
                     onClick={() => switchMode(mode)}
                     className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition-all ${
                       results?.mode === mode
-                        ? 'bg-navy-900 text-white shadow-sm'
-                        : 'bg-navy-50 text-navy-500 hover:bg-navy-100'
+                        ? 'bg-primary text-on-primary shadow-sm'
+                        : 'bg-subtle text-muted hover:bg-subtle-strong'
                     }`}
                   >
                     {label}
@@ -642,6 +762,10 @@ export default function MedicineSearchSection({ externalSearch }) {
                 ))}
               </div>
             </div>
+
+            {resultsState === 'done' && (
+              <QueryInterpretation interp={results.interpretation} onSearch={(text) => submitSearch(text)} />
+            )}
 
             {resultsState === 'loading' && (
               <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted">
@@ -660,13 +784,30 @@ export default function MedicineSearchSection({ externalSearch }) {
                     <button
                       type="button"
                       onClick={() => openMedicine(m.id)}
-                      className={`flex w-full flex-col gap-1 px-2 py-3 text-left transition-colors hover:bg-teal-50/50 sm:flex-row sm:items-center sm:justify-between ${
-                        med?.id === m.id ? 'bg-teal-50/40' : ''
+                      className={`flex w-full flex-col gap-1 px-2 py-3 text-left transition-colors hover:bg-accent-soft/50 sm:flex-row sm:items-center sm:justify-between ${
+                        med?.id === m.id ? 'bg-accent-soft/40' : ''
                       }`}
                     >
                       <div>
-                        <p className="text-sm font-bold text-navy-900">{m.brand_name}</p>
-                        <p className="text-xs text-teal-800">{m.generic.name}</p>
+                        <p className="text-sm font-bold text-ink">
+                          {m.brand_name}
+                          {m.name_match === 'exact_brand' && (
+                            <span className="ml-2 rounded-full border border-accent-line bg-accent-soft px-2 py-0.5 align-middle text-[10px] font-semibold text-accent-strong">
+                              Exact brand
+                            </span>
+                          )}
+                          {m.name_match === 'related_brand' && (
+                            <span className="ml-2 rounded-full border border-line-strong bg-subtle px-2 py-0.5 align-middle text-[10px] font-semibold text-ink-soft">
+                              Related brand name
+                            </span>
+                          )}
+                          {m.composition_match === 'combination' && (
+                            <span className="ml-2 rounded-full border border-warn-line bg-warn-soft px-2 py-0.5 align-middle text-[10px] font-semibold text-warn">
+                              Combination product
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-xs text-accent-strong">{m.generic.name}</p>
                       </div>
                       <div className="shrink-0 text-left text-xs text-muted sm:text-right">
                         <p className="font-medium text-ink-soft">{m.manufacturer}</p>
@@ -687,8 +828,8 @@ export default function MedicineSearchSection({ externalSearch }) {
                     <button
                       type="button"
                       onClick={() => openGroup(g.id)}
-                      className={`h-full w-full rounded-2xl border p-4 text-left transition-colors hover:border-teal-400 hover:bg-teal-50/40 ${
-                        group?.id === g.id ? 'border-teal-500' : 'border-navy-100'
+                      className={`h-full w-full rounded-2xl border p-4 text-left transition-colors hover:border-accent hover:bg-accent-soft/40 ${
+                        group?.id === g.id ? 'border-accent' : 'border-line'
                       }`}
                     >
                       <p className="text-[11px] font-semibold uppercase tracking-wider text-faint">

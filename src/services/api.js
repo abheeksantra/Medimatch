@@ -1,6 +1,8 @@
 // Thin client for the MediMatch FastAPI backend.
 // In development, Vite proxies /api to http://127.0.0.1:8000 (see vite.config.js).
 // Set VITE_API_BASE_URL to call a backend on a different host.
+import { buildMatchPayload } from '../lib/ocrPayload';
+
 const BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 export class ApiError extends Error {
@@ -58,8 +60,9 @@ export function listMedicines({ page = 1, pageSize = 20, signal, ...filters } = 
 }
 
 /** Autocomplete helper: first `limit` matches for free text. */
-export function searchMedicines(query, { limit = 10, category, signal } = {}) {
-  return listMedicines({ q: query, category, page: 1, pageSize: limit, signal });
+// partial: the text is still being typed, so a trailing number is an unfinished strength
+export function searchMedicines(query, { limit = 10, category, signal, partial = false } = {}) {
+  return listMedicines({ q: query, category, page: 1, pageSize: limit, signal, partial: partial || undefined });
 }
 
 /** Brand record with generic formulation, comparison group and associated brands. */
@@ -80,9 +83,11 @@ export function getComparisonGroup(groupId) {
   return request(`/api/medicine-comparison-groups/${encodeURIComponent(groupId)}`);
 }
 
-export function matchPrescriptionText(text) {
+// ocrLines / pageHeight come from the OCR engine (see lib/ocrPayload.js); they let
+// the backend use line confidence and page layout. Both are optional.
+export function matchPrescriptionText(text, { ocrLines, pageHeight } = {}) {
   return request('/api/prescription/match', {
     method: 'POST',
-    body: JSON.stringify({ text }),
+    body: JSON.stringify(buildMatchPayload(text, ocrLines, pageHeight)),
   });
 }

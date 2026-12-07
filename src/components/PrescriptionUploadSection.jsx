@@ -18,6 +18,7 @@ import {
 } from 'lucide-react';
 import { matchPrescriptionText } from '../services/api';
 import { createSamplePrescriptionImage } from '../lib/samplePrescription';
+import { ocrLinesFromResult } from '../lib/ocrPayload';
 
 const ACCEPTED_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/bmp'];
 const MAX_FILE_MB = 10;
@@ -34,6 +35,28 @@ const OCR_STEPS = [
 ];
 
 // Map Tesseract.js logger statuses onto our three visible steps
+// Pixel height of the image, used by the backend to find header/footer bands
+function imageHeight(input) {
+  return new Promise((resolve) => {
+    const img = new Image();
+    const url = typeof input === 'string' ? input : URL.createObjectURL(input);
+    img.onload = () => {
+      if (url !== input) URL.revokeObjectURL(url);
+      resolve(img.naturalHeight || null);
+    };
+    img.onerror = () => resolve(null);
+    img.src = url;
+  });
+}
+
+const CATEGORY_STYLES = {
+  exact: 'border-accent-line bg-accent-soft text-accent-strong',
+  different_strength: 'border-warn-line bg-warn-soft text-warn',
+  combination: 'border-warn-line bg-warn-soft text-warn',
+  uncertain: 'border-warn-line bg-warn-soft text-warn',
+  no_match: 'border-line-strong bg-subtle text-ink-soft',
+};
+
 function stepFromStatus(status = '') {
   if (status.includes('recognizing')) return 2;
   if (status.includes('language') || status.includes('traineddata')) return 1;
@@ -50,7 +73,9 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
   const [ocrProgress, setOcrProgress] = useState(0);
   const [ocrText, setOcrText] = useState('');
   const [ocrConfidence, setOcrConfidence] = useState(null);
-  const [results, setResults] = useState([]);
+  const [ocrLines, setOcrLines] = useState([]); // per-line text, confidence and box from OCR
+  const [pageHeight, setPageHeight] = useState(null);
+  const [results, setResults] = useState(null); // { lines, ignored_lines, disclaimer }
   const [errorMessage, setErrorMessage] = useState('');
 
   const fileInputRef = useRef(null);
@@ -79,7 +104,7 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
     setOcrStep(0);
     setOcrProgress(0);
     setErrorMessage('');
-    setResults([]);
+    setResults(null);
 
     try {
       const { createWorker } = await import('tesseract.js'); // loaded only when needed
@@ -95,10 +120,16 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
         return;
       }
       workerRef.current = worker;
-      const { data } = await worker.recognize(input);
+      const [{ data }, height] = await Promise.all([
+        worker.recognize(input, {}, { blocks: true }),
+        imageHeight(input),
+      ]);
       await worker.terminate();
       workerRef.current = null;
       if (runIdRef.current !== runId) return;
+
+      setOcrLines(ocrLinesFromResult(data));
+      setPageHeight(height);
 
       const text = (data.text || '').trim();
       setOcrText(text);
@@ -121,6 +152,8 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
     if (image?.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(image.previewUrl);
     setImage(next);
     setOcrText('');
+    setOcrLines([]);
+    setPageHeight(null);
     setOcrConfidence(null);
   };
 
@@ -168,7 +201,7 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
   const handleReset = async () => {
     await stopOcr();
     setNewImage(null);
-    setResults([]);
+    setResults(null);
     setErrorMessage('');
     setStage('idle');
     if (fileInputRef.current) fileInputRef.current.value = '';
@@ -179,8 +212,8 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
     setStage('matching');
     setErrorMessage('');
     try {
-      const data = await matchPrescriptionText(ocrText);
-      setResults(data.lines);
+      const data = await matchPrescriptionText(ocrText, { ocrLines, pageHeight });
+      setResults(data);
       setStage('results');
     } catch (err) {
       setErrorMessage(err.message);
@@ -194,7 +227,8 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
     handleFileSelected(e.dataTransfer.files?.[0]);
   };
 
-  const foundCount = results.filter((line) => line.matches.length > 0).length;
+  const resultLines = results?.lines || [];
+  const exactCount = resultLines.filter((line) => line.status === 'exact').length;
 
   return (
     <section id="upload-rx" className="bg-canvas py-16 sm:py-24">
@@ -257,10 +291,10 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
                 }
               }}
               aria-label="Upload prescription image"
-              className={`group cursor-pointer rounded-3xl border-2 border-dashed p-6 text-center transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-teal-500/20 ${
+              className={`group cursor-pointer rounded-3xl border-2 border-dashed p-6 text-center transition-all focus:outline-none focus-visible:ring-4 focus-visible:ring-accent/20 ${
                 isDragging
-                  ? 'border-teal-500 bg-teal-50/70 shadow-teal-glow'
-                  : 'border-navy-200 bg-navy-50/40 hover:border-teal-400 hover:bg-teal-50/30'
+                  ? 'border-accent bg-accent-soft/70 shadow-teal-glow'
+                  : 'border-line-strong bg-subtle/40 hover:border-accent hover:bg-accent-soft/30'
               }`}
             >
               <input
@@ -399,10 +433,10 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
                         key={step.key}
                         className={`rounded-2xl border px-4 py-3 text-xs font-semibold transition-all ${
                           completed
-                            ? 'border-teal-200 bg-teal-50 text-teal-900'
+                            ? 'border-accent-line bg-accent-soft text-accent-strong'
                             : current
-                              ? 'border-navy-300 bg-white text-navy-900 shadow-sm'
-                              : 'border-navy-100 bg-white/50 text-navy-400'
+                              ? 'border-line-strong bg-card text-ink shadow-sm'
+                              : 'border-line bg-card/50 text-faint'
                         }`}
                       >
                         <div className="flex items-center gap-3">
@@ -522,15 +556,16 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
               </div>
             )}
 
-            {stage === 'results' && (
+            {stage === 'results' && results && (
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line pb-4">
                   <div>
-                    <span className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">
-                      Step 3 · Possible medicines
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-faint">
+                      Step 3 · Catalogue matches
                     </span>
-                    <h3 className="mt-1 font-display text-xl font-bold text-navy-900">
-                      {foundCount} of {results.length} line{results.length === 1 ? '' : 's'} matched names in the dataset
+                    <h3 className="mt-1 font-display text-xl font-bold text-ink">
+                      {resultLines.length} medicine line{resultLines.length === 1 ? '' : 's'} found ·{' '}
+                      {exactCount} with an exact catalogue match
                     </h3>
                   </div>
                   <button
@@ -543,72 +578,39 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
                   </button>
                 </div>
 
-                <p className="mt-3 text-xs text-navy-500">
-                  <strong className="text-navy-700">Text similarity</strong> shows how closely the
-                  scanned text resembles a name in the dataset. It is not a medicine match score.
-                  Please confirm each medicine against the original prescription.
-                </p>
+                <div className="mt-3 flex items-start gap-2.5 rounded-2xl border border-warn-line bg-warn-soft px-4 py-3 text-xs text-warn">
+                  <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warn-icon" />
+                  <span>{results.disclaimer}</span>
+                </div>
 
-                {results.length === 0 ? (
-                  <div className="mt-5 rounded-2xl border border-dashed border-navy-200 bg-white p-6 text-center text-sm text-navy-500">
-                    No medicine names were recognised. Check the text for OCR mistakes, or try a
+                {resultLines.length === 0 ? (
+                  <div className="mt-5 rounded-2xl border border-dashed border-line-strong bg-card p-6 text-center text-sm text-muted">
+                    No medicine lines were recognised. Check the text for OCR mistakes, or try a
                     clearer image.
                   </div>
                 ) : (
                   <div className="mt-5 space-y-4">
-                    {results.map((line, idx) => (
-                      <div key={`${line.text}-${idx}`} className="rounded-2xl border border-navy-100 bg-white p-5 shadow-soft">
-                        <p className="font-mono text-xs text-navy-500">
-                          <span className="font-sans font-semibold text-navy-400">Prescription line: </span>
-                          {line.text}
-                        </p>
-
-                        {line.matches.length === 0 ? (
-                          <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-amber-800">
-                            <AlertTriangle className="h-4 w-4 text-amber-600" />
-                            Not found in the catalogue. Check the spelling in Step 2.
-                          </p>
-                        ) : (
-                          <ul className="mt-3 space-y-2.5">
-                            {line.matches.map((match) => {
-                              const m = match.medicine;
-                              return (
-                                <li
-                                  key={m.id}
-                                  className="flex flex-col justify-between gap-3 rounded-xl border border-navy-100 px-4 py-3 transition-colors hover:border-teal-300 sm:flex-row sm:items-center"
-                                >
-                                  <div>
-                                    <div className="flex flex-wrap items-center gap-2">
-                                      <span className="font-display text-base font-bold text-navy-900">{m.brand_name}</span>
-                                      <span className="rounded-full bg-navy-100 px-2 py-0.5 text-[11px] font-semibold text-navy-700">
-                                        Text similarity {match.text_similarity}%
-                                      </span>
-                                    </div>
-                                    <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-navy-700">
-                                      <FlaskConical className="h-3.5 w-3.5 text-teal-600" />
-                                      {m.generic.name}
-                                    </p>
-                                    <p className="text-[11px] text-navy-500">{m.manufacturer}</p>
-                                    <p className="text-[11px] text-navy-400">
-                                      Compared “{match.matched_text}” with the {match.compared_with}
-                                    </p>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    onClick={() => onCompareMedicine(m.id)}
-                                    className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-semibold text-white transition-all hover:bg-teal-600 sm:self-center"
-                                  >
-                                    <span>View details & group</span>
-                                    <ArrowRight className="h-3.5 w-3.5" />
-                                  </button>
-                                </li>
-                              );
-                            })}
-                          </ul>
-                        )}
-                      </div>
+                    {resultLines.map((line, idx) => (
+                      <ResultLine key={`${line.text}-${idx}`} line={line} onCompareMedicine={onCompareMedicine} />
                     ))}
                   </div>
+                )}
+
+                {results.ignored_lines.length > 0 && (
+                  <details className="mt-5 rounded-2xl border border-line bg-card px-4 py-3 text-xs text-muted">
+                    <summary className="cursor-pointer font-semibold text-ink-soft">
+                      {results.ignored_lines.length} line{results.ignored_lines.length === 1 ? '' : 's'} ignored
+                      (not medicine lines)
+                    </summary>
+                    <ul className="mt-2 space-y-1">
+                      {results.ignored_lines.map((item, idx) => (
+                        <li key={`${item.text}-${idx}`} className="flex flex-wrap gap-x-2">
+                          <span className="font-mono text-ink-soft">{item.text}</span>
+                          <span className="text-faint">— {item.reason}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
                 )}
               </div>
             )}
@@ -654,5 +656,130 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
         </div>
       </div>
     </section>
+  );
+}
+
+function ParsedField({ label, value, note }) {
+  if (!value) return null;
+  return (
+    <div>
+      <dt className="text-[10px] font-semibold uppercase tracking-wider text-faint">{label}</dt>
+      <dd className="text-xs font-medium text-ink-soft">
+        {value}
+        {note && <span className="ml-1 text-[11px] font-normal text-faint">({note})</span>}
+      </dd>
+    </div>
+  );
+}
+
+function ResultLine({ line, onCompareMedicine }) {
+  const { parsed } = line;
+  return (
+    <div className="rounded-2xl border border-line bg-card p-5 shadow-soft">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <p className="font-mono text-xs text-muted">
+          <span className="font-sans font-semibold text-faint">Prescription line: </span>
+          {line.text}
+        </p>
+        <span
+          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${CATEGORY_STYLES[line.status] || CATEGORY_STYLES.no_match}`}
+        >
+          {line.status_label}
+        </span>
+      </div>
+
+      <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-subtle px-4 py-3 sm:grid-cols-3">
+        <ParsedField label="Brand written" value={parsed.brand} />
+        {parsed.ingredients.map((ing, i) => (
+          <ParsedField
+            key={`${ing.canonical_name}-${i}`}
+            label={parsed.ingredients.length > 1 ? `Ingredient ${i + 1}` : 'Ingredient'}
+            value={`${ing.name}${ing.strength ? ` ${ing.strength}` : ''}`}
+            note={ing.alias_note || (ing.ocr_corrected_from ? `read as “${ing.ocr_corrected_from}”` : null)}
+          />
+        ))}
+        <ParsedField label="Dosage form" value={parsed.dosage_form} />
+        <ParsedField label="Route" value={parsed.route} note={parsed.route_source} />
+        <ParsedField label="Release" value={parsed.release} />
+        {line.ocr_confidence !== null && line.ocr_confidence !== undefined && (
+          <ParsedField label="OCR line confidence" value={`${line.ocr_confidence}%`} />
+        )}
+      </dl>
+      {parsed.brand_note && <p className="mt-2 text-[11px] text-faint">{parsed.brand_note}</p>}
+
+      {line.review_required && (
+        <div className="mt-3 flex items-start gap-2 rounded-xl border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-icon" />
+          <div>
+            <p className="font-semibold">Manual verification required</p>
+            <ul className="mt-0.5 list-disc pl-4">
+              {line.review_reasons.map((reason) => (
+                <li key={reason}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
+
+      {line.groups.length === 0 ? (
+        <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-soft">
+          <AlertTriangle className="h-4 w-4 text-warn-icon" />
+          No reliable match found in the catalogue.
+          {line.excluded_other_formulations > 0 &&
+            ` ${line.excluded_other_formulations} record(s) with the same ingredient but a different form or route were excluded.`}
+        </p>
+      ) : (
+        <div className="mt-4 space-y-4">
+          {line.groups.map((group) => (
+            <div key={group.category}>
+              <div className="flex flex-wrap items-baseline gap-2">
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${CATEGORY_STYLES[group.category]}`}
+                >
+                  {group.label}
+                </span>
+                <span className="text-[11px] text-faint">
+                  {group.candidates.length < group.total
+                    ? `showing ${group.candidates.length} of ${group.total}`
+                    : `${group.total} record${group.total === 1 ? '' : 's'}`}
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-muted">{group.help}</p>
+              <ul className="mt-2 space-y-2">
+                {group.candidates.map((cand) => {
+                  const m = cand.medicine;
+                  return (
+                    <li
+                      key={m.id}
+                      className="flex flex-col justify-between gap-3 rounded-xl border border-line px-4 py-3 transition-colors hover:border-accent sm:flex-row sm:items-center"
+                    >
+                      <div>
+                        <p className="font-display text-base font-bold text-ink">{m.product_name}</p>
+                        <p className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-ink-soft">
+                          <FlaskConical className="h-3.5 w-3.5 text-accent" />
+                          {cand.catalogue_formulation}
+                        </p>
+                        <p className="text-[11px] text-muted">{m.manufacturer}</p>
+                        {cand.reasons.length > 0 && (
+                          <p className="text-[11px] text-faint">{cand.reasons.join(' · ')}</p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => onCompareMedicine(m.id)}
+                        className="inline-flex shrink-0 items-center gap-1.5 self-start rounded-xl bg-primary px-4 py-2.5 text-xs font-semibold text-on-primary transition-all hover:bg-accent sm:self-center"
+                      >
+                        <span>View details & group</span>
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }

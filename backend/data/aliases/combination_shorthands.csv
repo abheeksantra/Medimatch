@@ -1,0 +1,4 @@
+ingredients,shorthand,components,review_status,source_reference,notes
+amoxicillin+clavulanic acid,625 mg,500 mg+125 mg,approved,Example given by the project owner on 2026-12-07: 625 mg = amoxicillin 500 mg + clavulanic acid 125 mg,Common naming of co-amoxiclav tablets
+amoxicillin+clavulanic acid,375 mg,250 mg+125 mg,pending,Proposed by developer; needs pharmacist review,
+amoxicillin+clavulanic acid,1.2 g,1 g+200 mg,pending,Proposed by developer; needs pharmacist review,Injection strength

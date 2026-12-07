@@ -38,6 +38,7 @@ from pathlib import Path
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
 
+from .aliases import AliasSyncError, sync_aliases
 from .catalogue_db import apply_schema, wait_for_database
 from .database import get_engine
 from .manifest import CATALOGUE_NAME, GROUPS_NAME, MANIFEST_PATH, check_files, load_manifest
@@ -519,6 +520,12 @@ def main(argv: list[str] | None = None) -> int:
     print("Import committed:")
     for table, counts in summary.items():
         print(f"  {table:<24} {counts}")
+    try:
+        with engine.begin() as conn:  # separate transaction: the catalogue import stands on its own
+            alias_summary = sync_aliases(conn)
+        print(f"Aliases rebuilt: {alias_summary['ingredients']} ingredients, {sum(alias_summary['aliases'].values())} alias rows")
+    except AliasSyncError as exc:
+        print(f"Alias sync refused (catalogue import kept): {exc}", file=sys.stderr)
     with engine.connect() as conn:
         checks = verify(conn)
     print(f"Database checks: {json.dumps(checks, indent=2)}")
