@@ -16,7 +16,14 @@ commit them unless the licence is confirmed (questions: nrc-help@cdac.in).
 
 1. Obtain the files from the project owner.
 2. Copy them into this folder (`backend/data/cdci/`).
-3. Validate, then import:
+3. Check the files are exactly the expected dataset. `manifest.json` in this folder is
+   committed and holds each file's SHA-256, size and row count:
+
+   ```powershell
+   cd backend; .\.venv\Scripts\python.exe -m app.manifest check; cd ..
+   ```
+
+4. Validate, then import (the importer repeats the manifest check):
 
    ```powershell
    .\backend\scripts\import-catalogue.ps1 --dry-run

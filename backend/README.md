@@ -19,15 +19,18 @@ backend/
 │   ├── catalogue_db.py  # Applies db/schema.sql, waits for DB readiness
 │   ├── database.py      # PostgreSQL engine from environment variables (pg8000 driver)
 │   ├── importer.py      # Validating, transactional, idempotent CSV import
+│   ├── manifest.py      # SHA-256 manifest: create / check the source files
 │   ├── main.py          # API routes, startup, CORS, error handling
 │   ├── matching.py      # OCR text similarity lookup against the catalogue
-│   └── schemas.py       # Pydantic response models
-├── data/cdci/           # Source CSVs (local only, git-ignored) + README on providing them
+│   ├── schemas.py       # Pydantic response models
+│   └── verify_db.py     # Read-only database verification report
+├── data/cdci/           # Source CSVs (local only, git-ignored) + README + manifest.json (committed)
 ├── data/demo_medicines.csv  # Old Phase 1 demo data (no longer loaded)
 ├── db/schema.sql        # Tables, keys, constraints, indexes (idempotent)
 ├── scripts/db.ps1       # init | start | stop | status | psql
 ├── scripts/import-catalogue.ps1
-├── tests/test_api.py    # Integration tests against the local database
+├── scripts/verify-db.ps1
+├── tests/               # Integration tests (API, manifest, verification)
 ├── requirements.txt / requirements-dev.txt
 └── run.ps1              # Starts PostgreSQL, then the API
 ```
@@ -69,6 +72,30 @@ consistent attributes per ID, group references, exactly 4 brands per group, one 
 per group). If anything fails, nothing is written. The whole import is one transaction,
 and re-running it with the same files changes nothing. Each run is logged in
 `dataset_imports`.
+
+Before importing, the files are checked against the committed SHA-256 manifest
+(`data/cdci/manifest.json`), along with the expected entity counts. Any mismatch stops the
+import. Use `--skip-manifest` only for a deliberately new dataset version, then regenerate
+the manifest with `.\.venv\Scripts\python.exe -m app.manifest create`.
+
+## Verifying the database
+
+```powershell
+.\scripts\verify-db.ps1          # 13 read-only checks; exit code 0 = all passed
+.\scripts\verify-db.ps1 --json
+.\.venv\Scripts\python.exe -m app.manifest check   # local files vs manifest
+```
+
+The verifier checks:
+- the tables, constraints and group-size triggers exist;
+- identifiers are stored as TEXT;
+- row counts match the manifest;
+- every group has exactly 4 brands, all with the group's generic, in positions 1-4 and from distinct suppliers;
+- every brand belongs to a group, and there are no orphaned references;
+- licence status is still the source value;
+- the latest import used the files in the manifest.
+
+Exit code 1 means a check failed; exit code 2 means the database is unreachable.
 
 ## Start
 

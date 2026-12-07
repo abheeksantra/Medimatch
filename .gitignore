@@ -27,3 +27,4 @@ superuser-password.txt
 # C-DAC catalogue source files: redistribution terms unclear, keep local only
 backend/data/cdci/*
 !backend/data/cdci/README.md
+!backend/data/cdci/manifest.json

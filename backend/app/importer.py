@@ -40,6 +40,7 @@ from sqlalchemy.engine import Connection
 
 from .catalogue_db import apply_schema, wait_for_database
 from .database import get_engine
+from .manifest import CATALOGUE_NAME, GROUPS_NAME, MANIFEST_PATH, check_files, load_manifest
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "cdci"
 DEFAULT_CATALOGUE = DATA_DIR / "demo_catalogue_joined.csv"
@@ -264,7 +265,7 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def write(conn: Connection, data: Validated, catalogue_path: Path, groups_path: Path) -> dict:
+def write(conn: Connection, data: Validated, catalogue_path: Path, groups_path: Path, manifest_verified: bool = False) -> dict:
     for ddl in STAGING_DDL:
         conn.execute(text(ddl))
 
@@ -404,7 +405,7 @@ def write(conn: Connection, data: Validated, catalogue_path: Path, groups_path: 
             "cs": _sha256(catalogue_path),
             "gf": groups_path.name,
             "gs": _sha256(groups_path),
-            "summary": json.dumps(summary),
+            "summary": json.dumps(summary | {"manifest_verified": manifest_verified}),
         },
     )
     return summary
@@ -438,7 +439,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--catalogue", type=Path, default=DEFAULT_CATALOGUE)
     parser.add_argument("--groups", type=Path, default=DEFAULT_GROUPS)
     parser.add_argument("--dry-run", action="store_true", help="Validate the files without writing to the database")
+    parser.add_argument("--manifest", type=Path, default=MANIFEST_PATH, help="SHA-256 manifest to check the files against")
+    parser.add_argument(
+        "--skip-manifest", action="store_true",
+        help="Import files that are not in the manifest (e.g. a new dataset version). Recorded in the import log.",
+    )
     args = parser.parse_args(argv)
+
+    # ---- File integrity against the committed SHA-256 manifest
+    manifest = None
+    if args.skip_manifest:
+        print("Manifest check SKIPPED (--skip-manifest).")
+    elif not args.manifest.exists():
+        print(f"ERROR: manifest not found: {args.manifest} (use --skip-manifest to import anyway)", file=sys.stderr)
+        return 2
+    else:
+        manifest = load_manifest(args.manifest)
+        files = check_files({CATALOGUE_NAME: args.catalogue, GROUPS_NAME: args.groups}, manifest)
+        for problem in files.problems:
+            print(f"  MANIFEST {problem}")
+        if not files.ok:
+            print("Files do not match the SHA-256 manifest: nothing was written.", file=sys.stderr)
+            return 1
+        print(f"SHA-256 manifest check passed for {', '.join(files.checked)}.")
 
     try:
         catalogue = _read_csv(args.catalogue, CATALOGUE_COLUMNS)
@@ -467,6 +490,18 @@ def main(argv: list[str] | None = None) -> int:
     if data.rejected or data.errors:
         print("Validation failed: nothing was written to the database.", file=sys.stderr)
         return 1
+    if manifest:
+        found = {
+            "brands": len({r["brand_identifier"] for r in data.catalogue}),
+            "generics": len({r["cdci_generic_identifier"] for r in data.catalogue}),
+            "products": len({r["cdci_product_identifier"] for r in data.catalogue}),
+            "suppliers": len({r["cdci_supplier_identifier"] for r in data.catalogue}),
+            "comparison_groups": len(data.groups),
+            "comparison_group_brands": len(data.catalogue),
+        }
+        if found != manifest["expected_counts"]:
+            print(f"Counts {found} differ from manifest {manifest['expected_counts']}: nothing was written.", file=sys.stderr)
+            return 1
     print("Validation passed.")
     if args.dry_run:
         return 0
@@ -476,7 +511,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         with engine.begin() as conn:  # single transaction; rolls back on any error
             apply_schema(conn)
-            summary = write(conn, data, args.catalogue, args.groups)
+            summary = write(conn, data, args.catalogue, args.groups, manifest_verified=manifest is not None)
     except Exception as exc:  # noqa: BLE001 - report and exit non-zero
         print(f"Import failed and was rolled back: {exc}", file=sys.stderr)
         return 1
