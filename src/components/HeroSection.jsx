@@ -22,16 +22,16 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
   return (
     <section
       id="top"
-      className="relative overflow-hidden bg-gradient-to-b from-white via-teal-50/35 to-white pb-16 pt-10 sm:pb-24 sm:pt-16"
+      className="relative overflow-hidden bg-gradient-to-b from-canvas via-mint/35 to-canvas pb-16 pt-10 sm:pb-24 sm:pt-16"
     >
       {/* Subtle Background Grid & Ambient Radial Glow */}
       <div className="bg-clinical-grid pointer-events-none absolute inset-0 opacity-70" />
       <div
-        className="pointer-events-none absolute -right-32 -top-24 h-96 w-96 rounded-full bg-teal-200/25 blur-3xl"
+        className="pointer-events-none absolute -right-32 -top-24 h-96 w-96 rounded-full bg-accent/10 blur-3xl"
         aria-hidden="true"
       />
       <div
-        className="pointer-events-none absolute -left-24 top-40 h-80 w-80 rounded-full bg-navy-200/20 blur-3xl"
+        className="pointer-events-none absolute -left-24 top-40 h-80 w-80 rounded-full bg-subtle-strong/20 blur-3xl"
         aria-hidden="true"
       />
 
@@ -39,19 +39,19 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
         <div className="grid items-center gap-12 lg:grid-cols-12 lg:gap-10">
           {/* Left Column: Core Copy & Hero Actions */}
           <div className="animate-fade-up lg:col-span-7">
-            <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50/90 px-3.5 py-1.5 text-xs font-semibold text-teal-800 shadow-sm">
-              <Sparkles className="h-3.5 w-3.5 text-teal-600" />
+            <div className="inline-flex items-center gap-2 rounded-full border border-accent-line bg-accent-soft/90 px-3.5 py-1.5 text-xs font-semibold text-accent-strong shadow-sm">
+              <Sparkles className="h-3.5 w-3.5 text-accent" />
               <span>Active Ingredient Lookup • Explainable Matching</span>
             </div>
 
-            <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-navy-900 sm:text-5xl lg:text-[3.4rem]">
+            <h1 className="mt-5 font-display text-4xl font-extrabold leading-[1.1] tracking-tight text-ink sm:text-5xl lg:text-[3.4rem]">
               Find the right medicine.{' '}
-              <span className="bg-gradient-to-r from-navy-900 via-teal-700 to-teal-500 bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-ink via-accent-strong to-accent bg-clip-text text-transparent">
                 Compare with confidence.
               </span>
             </h1>
 
-            <p className="mt-5 max-w-2xl text-base leading-relaxed text-navy-600 sm:text-lg">
+            <p className="mt-5 max-w-2xl text-base leading-relaxed text-muted sm:text-lg">
               Read medicine names from a prescription, check each medicine&apos;s composition,
               strength and dosage form, and explore other brands with the same active ingredients
               to discuss with your doctor or pharmacist.
@@ -60,25 +60,25 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
             {/* Quick Hero Search Bar */}
             <form
               onSubmit={handleSubmit}
-              className="mt-8 flex flex-col gap-2.5 rounded-2xl border border-navy-100 bg-white p-2 shadow-elevated sm:flex-row sm:items-center"
+              className="mt-8 flex flex-col gap-2.5 rounded-2xl border border-line bg-card p-2 shadow-elevated sm:flex-row sm:items-center"
             >
               <div className="relative flex flex-1 items-center">
-                <Search className="ml-3 h-5 w-5 shrink-0 text-teal-600" />
+                <Search className="ml-3 h-5 w-5 shrink-0 text-accent" />
                 <input
                   type="text"
                   value={quickQuery}
                   onChange={(e) => setQuickQuery(e.target.value)}
                   placeholder="Search brand, generic or manufacturer (e.g., Omniclav, Metformin, Cipla)..."
-                  className="w-full bg-transparent px-3 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 focus:outline-none sm:text-base"
+                  className="w-full bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-faint focus:outline-none sm:text-base"
                   aria-label="Quick search medicine or active ingredient"
                 />
               </div>
               <button
                 type="submit"
-                className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-5 py-3 text-sm font-semibold text-white transition-all hover:bg-navy-800 focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2"
+                className="inline-flex items-center justify-center gap-2 rounded-xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary transition-all hover:bg-primary-hover focus:outline-none focus:ring-2 focus:ring-accent focus:ring-offset-2 focus:ring-offset-card"
               >
                 <span>Compare Brands</span>
-                <ArrowRight className="h-4 w-4 text-teal-400" />
+                <ArrowRight className="h-4 w-4 text-primary-icon" />
               </button>
             </form>
 
@@ -87,20 +87,20 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
               <button
                 type="button"
                 onClick={onGoToUpload}
-                className="inline-flex items-center gap-2 rounded-xl border border-teal-200 bg-teal-50/70 px-4 py-2.5 text-sm font-semibold text-teal-800 transition-all hover:border-teal-400 hover:bg-teal-100/70"
+                className="inline-flex items-center gap-2 rounded-xl border border-accent-line bg-accent-soft/70 px-4 py-2.5 text-sm font-semibold text-accent-strong transition-all hover:border-accent hover:bg-accent-soft/70"
               >
-                <Upload className="h-4 w-4 text-teal-600" />
+                <Upload className="h-4 w-4 text-accent" />
                 <span>Scan or Upload Prescription</span>
               </button>
 
-              <div className="flex flex-wrap items-center gap-1.5 text-xs text-navy-500">
-                <span className="font-medium text-navy-400">Popular:</span>
+              <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                <span className="font-medium text-faint">Popular:</span>
                 {['Dolo 650', 'Augmentin 625', 'Pan 40'].map((term) => (
                   <button
                     key={term}
                     type="button"
                     onClick={() => onHeroSearch(term)}
-                    className="rounded-lg border border-navy-100 bg-white px-2.5 py-1 font-medium text-navy-700 transition-colors hover:border-teal-300 hover:bg-teal-50 hover:text-teal-800"
+                    className="rounded-lg border border-line bg-card px-2.5 py-1 font-medium text-ink-soft transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent-strong"
                   >
                     {term}
                   </button>
@@ -109,28 +109,28 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
             </div>
 
             {/* Trust Stats */}
-            <div className="mt-10 grid grid-cols-3 gap-4 border-t border-navy-100/80 pt-7 sm:gap-6">
+            <div className="mt-10 grid grid-cols-3 gap-4 border-t border-line/80 pt-7 sm:gap-6">
               <div>
-                <div className="font-display text-2xl font-bold text-navy-900 sm:text-3xl">
-                  3<span className="text-teal-600">-Rule</span>
+                <div className="font-display text-2xl font-bold text-ink sm:text-3xl">
+                  3<span className="text-accent">-Rule</span>
                 </div>
-                <p className="mt-0.5 text-xs font-medium text-navy-500 sm:text-sm">
+                <p className="mt-0.5 text-xs font-medium text-muted sm:text-sm">
                   Ingredient, Strength & Form Matching
                 </p>
               </div>
               <div>
-                <div className="font-display text-2xl font-bold text-navy-900 sm:text-3xl">
-                  OCR<span className="text-teal-600">+</span>
+                <div className="font-display text-2xl font-bold text-ink sm:text-3xl">
+                  OCR<span className="text-accent">+</span>
                 </div>
-                <p className="mt-0.5 text-xs font-medium text-navy-500 sm:text-sm">
+                <p className="mt-0.5 text-xs font-medium text-muted sm:text-sm">
                   Editable Prescription Text
                 </p>
               </div>
               <div>
-                <div className="font-display text-2xl font-bold text-navy-900 sm:text-3xl">
+                <div className="font-display text-2xl font-bold text-ink sm:text-3xl">
                   4-Step
                 </div>
-                <p className="mt-0.5 text-xs font-medium text-navy-500 sm:text-sm">
+                <p className="mt-0.5 text-xs font-medium text-muted sm:text-sm">
                   Rx Clarity & Comparison
                 </p>
               </div>
@@ -141,47 +141,47 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
           <div className="lg:col-span-5">
             <div className="relative mx-auto max-w-md lg:max-w-none">
               {/* Main Elevated Card */}
-              <div className="rounded-3xl border border-navy-100 bg-white p-5 shadow-elevated sm:p-6">
-                <div className="flex items-center justify-between border-b border-navy-100 pb-4">
+              <div className="rounded-3xl border border-line bg-card p-5 shadow-elevated sm:p-6">
+                <div className="flex items-center justify-between border-b border-line pb-4">
                   <div className="flex items-center gap-2.5">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-accent-soft text-accent">
                       <FlaskConical className="h-5 w-5" />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-wider text-teal-700">
+                      <p className="text-xs font-semibold uppercase tracking-wider text-accent-strong">
                         Composition
                       </p>
-                      <h2 className="font-display text-base font-bold text-navy-900">
+                      <h2 className="font-display text-base font-bold text-ink">
                         Paracetamol • 650 mg • Tablet
                       </h2>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-800">
+                  <span className="inline-flex items-center gap-1 rounded-full border border-warn-line bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">
                     Demo example
                   </span>
                 </div>
 
                 {/* Searched medicine row */}
-                <div className="mt-4 rounded-2xl border border-navy-100 bg-navy-50/60 p-3.5">
+                <div className="mt-4 rounded-2xl border border-line bg-subtle/60 p-3.5">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-navy-900 text-white">
-                        <Pill className="h-4 w-4 text-teal-300" />
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-on-primary">
+                        <Pill className="h-4 w-4 text-primary-icon" />
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-navy-900">Dolo 650</p>
-                        <p className="text-xs text-navy-500">Micro Labs Ltd • Tablet</p>
+                        <p className="text-sm font-bold text-ink">Dolo 650</p>
+                        <p className="text-xs text-muted">Micro Labs Ltd • Tablet</p>
                       </div>
                     </div>
                     <div className="text-right">
-                      <p className="text-[11px] font-medium text-navy-400">Searched medicine</p>
+                      <p className="text-[11px] font-medium text-faint">Searched medicine</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Potential alternatives */}
                 <div className="mt-4 space-y-2.5">
-                  <div className="flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wider text-navy-400">
+                  <div className="flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wider text-faint">
                     <span>Potential ingredient-based matches</span>
                   </div>
 
@@ -193,17 +193,17 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                       key={row.brand}
                       className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition-all ${
                         row.same
-                          ? 'border-teal-200 bg-teal-50/40 hover:border-teal-400'
-                          : 'border-amber-200 bg-amber-50/40 hover:border-amber-300'
+                          ? 'border-accent-line bg-accent-soft/40 hover:border-accent'
+                          : 'border-warn-line bg-warn-soft/40 hover:border-warn-line'
                       }`}
                     >
                       <div>
-                        <span className="text-sm font-bold text-navy-900">{row.brand}</span>
-                        <p className="mt-0.5 text-xs text-navy-600">{row.maker}</p>
+                        <span className="text-sm font-bold text-ink">{row.brand}</span>
+                        <p className="mt-0.5 text-xs text-muted">{row.maker}</p>
                       </div>
                       <span
                         className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold ${
-                          row.same ? 'bg-teal-600 text-white' : 'bg-amber-100 text-amber-800'
+                          row.same ? 'bg-accent text-on-primary' : 'bg-warn-soft text-warn'
                         }`}
                       >
                         {row.same ? <CheckCircle2 className="h-3 w-3" /> : <AlertTriangle className="h-3 w-3" />}
@@ -217,7 +217,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                 <button
                   type="button"
                   onClick={() => onHeroSearch('Dolo 650')}
-                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-teal-600 py-2.5 text-sm font-semibold text-white shadow-teal-glow transition-all hover:bg-teal-700"
+                  className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-2.5 text-sm font-semibold text-on-primary shadow-teal-glow transition-all hover:bg-accent-hover"
                 >
                   <span>Explore this example</span>
                   <ArrowRight className="h-4 w-4" />
@@ -225,13 +225,13 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
               </div>
 
               {/* Floating Micro Badge */}
-              <div className="animate-float-slow absolute -bottom-4 -left-3 hidden items-center gap-2.5 rounded-2xl border border-navy-100 bg-white px-4 py-2.5 shadow-elevated motion-reduce:animate-none sm:flex">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-navy-900 text-teal-400">
+              <div className="animate-float-slow absolute -bottom-4 -left-3 hidden items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-2.5 shadow-elevated motion-reduce:animate-none sm:flex">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-icon">
                   <ShieldCheck className="h-4 w-4" />
                 </div>
                 <div>
-                  <p className="text-xs font-bold text-navy-900">Differences highlighted</p>
-                  <p className="text-[11px] text-navy-500">Strength, form & release type</p>
+                  <p className="text-xs font-bold text-ink">Differences highlighted</p>
+                  <p className="text-[11px] text-muted">Strength, form & release type</p>
                 </div>
               </div>
             </div>

@@ -32,7 +32,7 @@ const RESULTS_PAGE_SIZE = 10;
 
 function CatalogueBadge() {
   return (
-    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-navy-200 bg-navy-50 px-2.5 py-0.5 text-[11px] font-semibold text-navy-700">
+    <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line-strong bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft">
       <Database className="h-3 w-3" />
       C-DAC catalogue
     </span>
@@ -43,7 +43,7 @@ function LicenceBadge({ status }) {
   return (
     <span
       title="Licence status as recorded in the C-DAC BrandMaster source. This record is not shown as regulator-verified."
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-[11px] font-semibold text-amber-800"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warn-line bg-warn-soft px-2.5 py-0.5 text-[11px] font-semibold text-warn"
     >
       <ShieldQuestion className="h-3 w-3" />
       Licence status: {status || 'UNKNOWN'}
@@ -56,10 +56,10 @@ function CategoryBadge({ category }) {
   return (
     <span
       title="Heuristic demo browsing label, not an official therapeutic classification"
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-navy-100 bg-white px-2.5 py-0.5 text-[11px] font-medium text-navy-500"
+      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line bg-card px-2.5 py-0.5 text-[11px] font-medium text-muted"
     >
       <Tag className="h-3 w-3" />
-      {category} <span className="text-navy-400">(demo label)</span>
+      {category} <span className="text-faint">(demo label)</span>
     </span>
   );
 }
@@ -73,18 +73,18 @@ function Pager({ pagination, onPage, label }) {
         type="button"
         onClick={() => onPage(page - 1)}
         disabled={page <= 1}
-        className="inline-flex items-center gap-1 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-navy-700 transition-colors hover:bg-navy-50 disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex items-center gap-1 rounded-xl border border-line-strong bg-card px-3 py-1.5 text-ink-soft transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
       >
         <ChevronLeft className="h-4 w-4" /> Previous
       </button>
-      <span className="text-navy-500">
+      <span className="text-muted">
         Page {page} of {totalPages}
       </span>
       <button
         type="button"
         onClick={() => onPage(page + 1)}
         disabled={page >= totalPages}
-        className="inline-flex items-center gap-1 rounded-xl border border-navy-200 bg-white px-3 py-1.5 text-navy-700 transition-colors hover:bg-navy-50 disabled:cursor-not-allowed disabled:opacity-40"
+        className="inline-flex items-center gap-1 rounded-xl border border-line-strong bg-card px-3 py-1.5 text-ink-soft transition-colors hover:bg-subtle disabled:cursor-not-allowed disabled:opacity-40"
       >
         Next <ChevronRight className="h-4 w-4" />
       </button>
@@ -95,8 +95,8 @@ function Pager({ pagination, onPage, label }) {
 function Field({ label, children }) {
   return (
     <div>
-      <dt className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">{label}</dt>
-      <dd className="break-words font-medium text-navy-700">{children}</dd>
+      <dt className="text-[11px] font-semibold uppercase tracking-wider text-faint">{label}</dt>
+      <dd className="break-words font-medium text-ink-soft">{children}</dd>
     </div>
   );
 }
@@ -111,20 +111,20 @@ function ClinicalText({ generic }) {
   ].filter(([, v]) => v);
   if (sections.length === 0) return null;
   return (
-    <details className="group mt-5 rounded-2xl border border-navy-100 bg-navy-50/50 px-4 py-3">
-      <summary className="cursor-pointer list-none text-xs font-semibold text-navy-700">
+    <details className="group mt-5 rounded-2xl border border-line bg-subtle/50 px-4 py-3">
+      <summary className="cursor-pointer list-none text-xs font-semibold text-ink-soft">
         <span className="inline-flex items-center gap-1.5">
-          <Info className="h-3.5 w-3.5 text-teal-600" />
+          <Info className="h-3.5 w-3.5 text-accent" />
           Source clinical text (not medical advice)
           <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
         </span>
       </summary>
-      <p className="mt-2 text-[11px] text-amber-800">{generic.clinical_text_notice}</p>
+      <p className="mt-2 text-[11px] text-warn">{generic.clinical_text_notice}</p>
       <dl className="mt-3 space-y-3 text-xs leading-relaxed">
         {sections.map(([label, value]) => (
           <div key={label}>
-            <dt className="font-semibold text-navy-500">{label}</dt>
-            <dd className="mt-0.5 whitespace-pre-line text-navy-700">{value}</dd>
+            <dt className="font-semibold text-muted">{label}</dt>
+            <dd className="mt-0.5 whitespace-pre-line text-ink-soft">{value}</dd>
           </div>
         ))}
       </dl>
@@ -146,20 +146,20 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
     ['C-DAC Brand ID', (b) => <span className="font-mono">{b.id}</span>],
   ];
   return (
-    <div className="mt-8 rounded-3xl border border-teal-200 bg-white p-6 shadow-elevated sm:p-8">
-      <div className="flex flex-col justify-between gap-4 border-b border-navy-100 pb-5 lg:flex-row lg:items-start">
+    <div className="mt-8 rounded-3xl border border-accent-line bg-card p-6 shadow-elevated sm:p-8">
+      <div className="flex flex-col justify-between gap-4 border-b border-line pb-5 lg:flex-row lg:items-start">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-600">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
             <Layers className="h-5 w-5" />
           </div>
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-navy-500">
+            <p className="text-xs font-semibold uppercase tracking-wider text-muted">
               Comparison group {group.id} · {CATALOGUE_MATCH_LABEL}
             </p>
-            <h4 className="mt-1 font-display text-lg font-bold text-navy-900">{group.generic.name}</h4>
+            <h4 className="mt-1 font-display text-lg font-bold text-ink">{group.generic.name}</h4>
             <div className="mt-2 flex flex-wrap gap-2">
               <CategoryBadge category={group.category} />
-              <span className="rounded-full bg-navy-100 px-2.5 py-0.5 text-[11px] font-semibold text-navy-700">
+              <span className="rounded-full bg-subtle-strong px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft">
                 {group.brands.length} catalogue-linked brands
               </span>
             </div>
@@ -179,8 +179,8 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
         </dl>
       </div>
 
-      <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs leading-relaxed text-amber-800">
-        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+      <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-warn-line bg-warn-soft/70 px-4 py-3 text-xs leading-relaxed text-warn">
+        <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-icon" />
         <span>
           These brands are grouped because they share one <strong>C-DAC Generic Identifier</strong>{' '}
           (a catalogue match). That is a data-linkage rule, <strong>not</strong> evidence that they
@@ -201,19 +201,19 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
             >
               <div>
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">
+                  <span className="text-[11px] font-semibold uppercase tracking-wider text-faint">
                     Brand {b.comparison_position} of {group.brands.length}
                   </span>
                   {active && (
-                    <span className="rounded-full bg-navy-900 px-2 py-0.5 text-[10px] font-bold text-white">
+                    <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-on-primary">
                       Viewing
                     </span>
                   )}
                 </div>
-                <h5 className="mt-2 font-display text-base font-bold text-navy-900">{b.product_name}</h5>
-                <p className="mt-0.5 text-xs text-navy-500">{b.brand_name}</p>
-                <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-navy-700">
-                  <Building2 className="h-3.5 w-3.5 shrink-0 text-navy-400" />
+                <h5 className="mt-2 font-display text-base font-bold text-ink">{b.product_name}</h5>
+                <p className="mt-0.5 text-xs text-muted">{b.brand_name}</p>
+                <p className="mt-2 flex items-center gap-1.5 text-xs font-medium text-ink-soft">
+                  <Building2 className="h-3.5 w-3.5 shrink-0 text-faint" />
                   {b.manufacturer}
                 </p>
               </div>
@@ -221,7 +221,7 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
                 <button
                   type="button"
                   onClick={() => onOpenMedicine(b.id)}
-                  className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-navy-200 bg-white py-2 text-xs font-semibold text-navy-700 transition-colors hover:border-teal-400 hover:bg-teal-50 hover:text-teal-800"
+                  className="mt-4 inline-flex items-center justify-center gap-1.5 rounded-xl border border-line-strong bg-card py-2 text-xs font-semibold text-ink-soft transition-colors hover:border-accent hover:bg-accent-soft hover:text-accent-strong"
                 >
                   View details <ArrowRight className="h-3.5 w-3.5" />
                 </button>
@@ -235,25 +235,25 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
         <table className="w-full min-w-[720px] border-collapse text-left text-xs sm:text-sm">
           <caption className="sr-only">Catalogue fields for the brands in comparison group {group.id}</caption>
           <thead>
-            <tr className="border-b border-navy-100">
-              <th scope="col" className="py-3 pr-4 text-xs font-semibold uppercase tracking-wider text-navy-400">
+            <tr className="border-b border-line">
+              <th scope="col" className="py-3 pr-4 text-xs font-semibold uppercase tracking-wider text-faint">
                 Field
               </th>
               {group.brands.map((b) => (
-                <th key={b.id} scope="col" className="px-3 py-3 align-top font-display font-bold text-navy-900">
+                <th key={b.id} scope="col" className="px-3 py-3 align-top font-display font-bold text-ink">
                   {b.product_name}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody className="divide-y divide-navy-100/70">
+          <tbody className="divide-y divide-line/70">
             {rows.map(([label, get]) => (
               <tr key={label}>
-                <th scope="row" className="py-2.5 pr-4 text-left font-medium text-navy-500">
+                <th scope="row" className="py-2.5 pr-4 text-left font-medium text-muted">
                   {label}
                 </th>
                 {group.brands.map((b) => (
-                  <td key={b.id} className={`px-3 py-2.5 ${b.id === activeId ? 'font-semibold text-navy-900' : 'text-navy-700'}`}>
+                  <td key={b.id} className={`px-3 py-2.5 ${b.id === activeId ? 'font-semibold text-ink' : 'text-ink-soft'}`}>
                     {get(b)}
                   </td>
                 ))}
@@ -262,7 +262,7 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
           </tbody>
         </table>
       </div>
-      <p className="mt-4 text-[11px] text-navy-400">
+      <p className="mt-4 text-[11px] text-faint">
         No price, MRP, pack size, stock or pharmacy availability is present in the source data, so
         none is shown. {group.comparison_note}
       </p>
@@ -452,18 +452,18 @@ export default function MedicineSearchSection({ externalSearch }) {
   const listboxId = 'medicine-search-listbox';
 
   return (
-    <section id="search-medicines" className="border-y border-navy-100/80 bg-navy-50/40 py-16 sm:py-24">
+    <section id="search-medicines" className="border-y border-line/80 bg-subtle/40 py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Header */}
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-teal-800">
-            <Search className="h-3.5 w-3.5 text-teal-600" />
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-accent-line bg-accent-soft px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-accent-strong">
+            <Search className="h-3.5 w-3.5 text-accent" />
             Medicine Catalogue & Comparison Groups
           </span>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
+          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             Search brands, generics and manufacturers
           </h2>
-          <p className="mt-3 text-base text-navy-500">
+          <p className="mt-3 text-base text-muted">
             Search 1,200 brand records from the C-DAC catalogue, then open a comparison group to see
             the four brands linked to the same C-DAC generic formulation record.
           </p>
@@ -472,8 +472,8 @@ export default function MedicineSearchSection({ externalSearch }) {
         {/* Search Input & Autocomplete Box */}
         <div ref={searchContainerRef} className="relative mx-auto mt-10 max-w-3xl">
           <div className="flex flex-col gap-2 sm:flex-row">
-            <div className="flex flex-1 items-center rounded-2xl border border-navy-200 bg-white px-4 py-2 shadow-elevated transition-all focus-within:border-teal-500 focus-within:ring-4 focus-within:ring-teal-500/10">
-              <Search className="h-5 w-5 shrink-0 text-teal-600" aria-hidden="true" />
+            <div className="flex flex-1 items-center rounded-2xl border border-line-strong bg-card px-4 py-2 shadow-elevated transition-all focus-within:border-accent focus-within:ring-4 focus-within:ring-accent/10">
+              <Search className="h-5 w-5 shrink-0 text-accent" aria-hidden="true" />
               <input
                 type="text"
                 role="combobox"
@@ -492,11 +492,11 @@ export default function MedicineSearchSection({ externalSearch }) {
                   setDropdownOpen(true);
                 }}
                 placeholder="Brand, generic, product or manufacturer (e.g., Omniclav, Metformin, Cipla)..."
-                className="w-full bg-transparent px-3 py-2.5 text-sm text-navy-900 placeholder:text-navy-400 focus:outline-none sm:text-base"
+                className="w-full bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-faint focus:outline-none sm:text-base"
                 aria-label="Search medicines by brand, generic, product or manufacturer"
               />
               {suggestState === 'loading' && (
-                <Loader2 className="h-4 w-4 animate-spin text-navy-400" aria-label="Searching" />
+                <Loader2 className="h-4 w-4 animate-spin text-faint" aria-label="Searching" />
               )}
               {query && (
                 <button
@@ -505,7 +505,7 @@ export default function MedicineSearchSection({ externalSearch }) {
                     setQuery('');
                     setDropdownOpen(true);
                   }}
-                  className="rounded-lg p-1.5 text-navy-400 transition-colors hover:bg-navy-50 hover:text-navy-800"
+                  className="rounded-lg p-1.5 text-faint transition-colors hover:bg-subtle hover:text-ink-soft"
                   aria-label="Clear search"
                 >
                   <X className="h-4 w-4" />
@@ -517,7 +517,7 @@ export default function MedicineSearchSection({ externalSearch }) {
               onChange={(e) => handleCategoryChange(e.target.value)}
               aria-label="Filter by category (heuristic demo label)"
               title="Categories are heuristic demo labels, not official therapeutic classifications"
-              className="rounded-2xl border border-navy-200 bg-white px-3 py-3 text-sm font-medium text-navy-700 shadow-elevated focus:border-teal-500 focus:outline-none sm:w-56"
+              className="rounded-2xl border border-line-strong bg-card px-3 py-3 text-sm font-medium text-ink-soft shadow-elevated focus:border-accent focus:outline-none sm:w-56"
             >
               <option value="">All categories</option>
               {categories.map((c) => (
@@ -529,7 +529,7 @@ export default function MedicineSearchSection({ externalSearch }) {
             <button
               type="button"
               onClick={() => submitSearch(query)}
-              className="rounded-2xl bg-navy-900 px-5 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-teal-600"
+              className="rounded-2xl bg-primary px-5 py-3 text-sm font-semibold text-on-primary shadow-sm transition-colors hover:bg-accent"
             >
               Search
             </button>
@@ -537,16 +537,16 @@ export default function MedicineSearchSection({ externalSearch }) {
 
           {/* Live Autocomplete Dropdown */}
           {dropdownOpen && query.trim().length >= 2 && suggestState !== 'idle' && (
-            <div className="absolute left-0 right-0 z-30 mt-2 overflow-hidden rounded-2xl border border-navy-100 bg-white shadow-elevated">
-              <div className="border-b border-navy-100 bg-navy-50/50 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-navy-500">
+            <div className="absolute left-0 right-0 z-30 mt-2 overflow-hidden rounded-2xl border border-line bg-card shadow-elevated">
+              <div className="border-b border-line bg-subtle/50 px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted">
                 {suggestState === 'loading' && 'Searching…'}
                 {suggestState === 'error' && 'Search unavailable'}
                 {suggestState === 'done' &&
                   (suggestions.length > 0 ? `Top matches (${suggestions.length})` : 'No match in the catalogue')}
               </div>
-              {suggestState === 'error' && <p className="px-4 py-4 text-sm text-navy-500">{errorMessage}</p>}
+              {suggestState === 'error' && <p className="px-4 py-4 text-sm text-muted">{errorMessage}</p>}
               {suggestState === 'done' && suggestions.length > 0 && (
-                <ul id={listboxId} role="listbox" className="max-h-72 divide-y divide-navy-100/70 overflow-y-auto">
+                <ul id={listboxId} role="listbox" className="max-h-72 divide-y divide-line/70 overflow-y-auto">
                   {suggestions.map((m, idx) => (
                     <li key={m.id} id={`medicine-option-${idx}`} role="option" aria-selected={idx === highlighted}>
                       <button
@@ -559,10 +559,10 @@ export default function MedicineSearchSection({ externalSearch }) {
                         }`}
                       >
                         <div>
-                          <p className="text-sm font-bold text-navy-900">{m.brand_name}</p>
-                          <p className="mt-0.5 text-xs font-medium text-teal-800">{m.generic.name}</p>
+                          <p className="text-sm font-bold text-ink">{m.brand_name}</p>
+                          <p className="mt-0.5 text-xs font-medium text-accent-strong">{m.generic.name}</p>
                         </div>
-                        <span className="shrink-0 text-right text-[11px] font-medium text-navy-400">{m.manufacturer}</span>
+                        <span className="shrink-0 text-right text-[11px] font-medium text-faint">{m.manufacturer}</span>
                       </button>
                     </li>
                   ))}
@@ -578,7 +578,7 @@ export default function MedicineSearchSection({ externalSearch }) {
 
           {/* Quick Sample Chips */}
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <span className="text-xs font-semibold text-navy-500">Try a sample search:</span>
+            <span className="text-xs font-semibold text-muted">Try a sample search:</span>
             {QUICK_SEARCH_CHIPS.map((chip) => {
               const isSelected = results?.q?.toLowerCase() === chip.toLowerCase();
               return (
@@ -604,7 +604,7 @@ export default function MedicineSearchSection({ externalSearch }) {
         {resultsState === 'error' && (
           <div
             role="alert"
-            className="mx-auto mt-10 flex max-w-3xl items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-600"
+            className="mx-auto mt-10 flex max-w-3xl items-start gap-3 rounded-2xl border border-danger-line bg-danger-soft px-5 py-4 text-sm text-danger"
           >
             <ServerCrash className="mt-0.5 h-5 w-5 shrink-0" />
             <span>{errorMessage}</span>
@@ -612,9 +612,9 @@ export default function MedicineSearchSection({ externalSearch }) {
         )}
 
         {(resultsState === 'loading' || resultsState === 'done') && (
-          <div className="mt-10 rounded-3xl border border-navy-100 bg-white p-5 shadow-soft sm:p-6">
-            <div className="flex flex-col justify-between gap-3 border-b border-navy-100 pb-4 sm:flex-row sm:items-center">
-              <p className="text-sm font-semibold text-navy-900">
+          <div className="mt-10 rounded-3xl border border-line bg-card p-5 shadow-soft sm:p-6">
+            <div className="flex flex-col justify-between gap-3 border-b border-line pb-4 sm:flex-row sm:items-center">
+              <p className="text-sm font-semibold text-ink">
                 {resultsState === 'loading' && 'Searching the catalogue…'}
                 {resultsState === 'done' &&
                   `${results.pagination.total} ${results.mode === 'groups' ? 'comparison group' : 'brand record'}${
@@ -644,17 +644,17 @@ export default function MedicineSearchSection({ externalSearch }) {
             </div>
 
             {resultsState === 'loading' && (
-              <div className="flex items-center justify-center gap-2 p-8 text-sm text-navy-500">
-                <Loader2 className="h-5 w-5 animate-spin text-teal-600" /> Loading…
+              <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted">
+                <Loader2 className="h-5 w-5 animate-spin text-accent" /> Loading…
               </div>
             )}
 
             {resultsState === 'done' && results.items.length === 0 && (
-              <p className="p-8 text-center text-sm text-navy-500">No matching records in the catalogue.</p>
+              <p className="p-8 text-center text-sm text-muted">No matching records in the catalogue.</p>
             )}
 
             {resultsState === 'done' && results.mode === 'brands' && results.items.length > 0 && (
-              <ul className="divide-y divide-navy-100/70">
+              <ul className="divide-y divide-line/70">
                 {results.items.map((m) => (
                   <li key={m.id}>
                     <button
@@ -668,8 +668,8 @@ export default function MedicineSearchSection({ externalSearch }) {
                         <p className="text-sm font-bold text-navy-900">{m.brand_name}</p>
                         <p className="text-xs text-teal-800">{m.generic.name}</p>
                       </div>
-                      <div className="shrink-0 text-left text-xs text-navy-500 sm:text-right">
-                        <p className="font-medium text-navy-700">{m.manufacturer}</p>
+                      <div className="shrink-0 text-left text-xs text-muted sm:text-right">
+                        <p className="font-medium text-ink-soft">{m.manufacturer}</p>
                         <p>
                           {m.category} · Group {m.comparison_group_id}
                         </p>
@@ -691,11 +691,11 @@ export default function MedicineSearchSection({ externalSearch }) {
                         group?.id === g.id ? 'border-teal-500' : 'border-navy-100'
                       }`}
                     >
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-navy-400">
+                      <p className="text-[11px] font-semibold uppercase tracking-wider text-faint">
                         {g.id} · {g.category}
                       </p>
-                      <p className="mt-1 text-sm font-bold text-navy-900">{g.generic.name}</p>
-                      <p className="mt-2 text-xs text-navy-500">
+                      <p className="mt-1 text-sm font-bold text-ink">{g.generic.name}</p>
+                      <p className="mt-2 text-xs text-muted">
                         {g.brands.map((b) => b.product_name).join(' · ')}
                       </p>
                     </button>
@@ -719,7 +719,7 @@ export default function MedicineSearchSection({ externalSearch }) {
           {detailState === 'error' && (
             <div
               role="alert"
-              className="mx-auto mt-10 flex max-w-3xl items-start gap-3 rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-600"
+              className="mx-auto mt-10 flex max-w-3xl items-start gap-3 rounded-2xl border border-danger-line bg-danger-soft px-5 py-4 text-sm text-danger"
             >
               <ServerCrash className="mt-0.5 h-5 w-5 shrink-0" />
               <span>{errorMessage}</span>
@@ -727,17 +727,17 @@ export default function MedicineSearchSection({ externalSearch }) {
           )}
 
           {detailState === 'loading' && (
-            <div className="mt-10 flex items-center justify-center gap-2 rounded-3xl border border-navy-100 bg-white p-10 text-sm font-medium text-navy-500 shadow-soft">
-              <Loader2 className="h-5 w-5 animate-spin text-teal-600" />
+            <div className="mt-10 flex items-center justify-center gap-2 rounded-3xl border border-line bg-card p-10 text-sm font-medium text-muted shadow-soft">
+              <Loader2 className="h-5 w-5 animate-spin text-accent" />
               Loading catalogue record…
             </div>
           )}
 
           {detailState === 'idle' && resultsState === 'idle' && (
-            <div className="mt-10 rounded-3xl border border-dashed border-navy-200 bg-white/60 p-10 text-center">
-              <Pill className="mx-auto h-8 w-8 text-teal-600" />
-              <p className="mt-3 font-display text-lg font-bold text-navy-900">Search for a medicine to get started</p>
-              <p className="mt-1 text-sm text-navy-500">
+            <div className="mt-10 rounded-3xl border border-dashed border-line-strong bg-card/60 p-10 text-center">
+              <Pill className="mx-auto h-8 w-8 text-accent" />
+              <p className="mt-3 font-display text-lg font-bold text-ink">Search for a medicine to get started</p>
+              <p className="mt-1 text-sm text-muted">
                 Its generic formulation, manufacturer and source details will appear here, followed
                 by the comparison group of brands that share its C-DAC Generic Identifier.
               </p>
@@ -745,10 +745,10 @@ export default function MedicineSearchSection({ externalSearch }) {
           )}
 
           {detailState === 'done' && med && (
-            <div className="mt-10 rounded-3xl border border-navy-100 bg-white p-6 shadow-soft sm:p-7">
+            <div className="mt-10 rounded-3xl border border-line bg-card p-6 shadow-soft sm:p-7">
               <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-bold text-teal-800">
-                  <FlaskConical className="h-3.5 w-3.5 text-teal-600" />
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-bold text-accent-strong">
+                  <FlaskConical className="h-3.5 w-3.5 text-accent" />
                   {orNotAvailable(med.generic.dose_form_names)}
                 </span>
                 <CategoryBadge category={med.category} />
@@ -756,9 +756,9 @@ export default function MedicineSearchSection({ externalSearch }) {
                 <CatalogueBadge />
               </div>
 
-              <h3 className="mt-3 font-display text-2xl font-bold text-navy-900">{med.brand_name}</h3>
-              <p className="mt-1 flex items-center gap-1.5 text-sm text-navy-500">
-                <Building2 className="h-4 w-4 text-navy-400" />
+              <h3 className="mt-3 font-display text-2xl font-bold text-ink">{med.brand_name}</h3>
+              <p className="mt-1 flex items-center gap-1.5 text-sm text-muted">
+                <Building2 className="h-4 w-4 text-faint" />
                 Manufacturer / supplier: {med.manufacturer}
                 {med.supplier.country ? ` (${med.supplier.country})` : ''}
               </p>
@@ -780,7 +780,7 @@ export default function MedicineSearchSection({ externalSearch }) {
                 <Field label="Generic source regulatory field">{orNotAvailable(med.generic.source_regulatory)}</Field>
                 <Field label="Data source">{med.data_source}</Field>
               </dl>
-              <p className="mt-4 text-xs text-amber-800">
+              <p className="mt-4 text-xs text-warn">
                 Licence status is {med.license_status} in the source data, so this record is not shown as
                 regulator-verified or approved. No price, MRP, pack size or availability is in the source.
               </p>
@@ -794,7 +794,7 @@ export default function MedicineSearchSection({ externalSearch }) {
           )}
 
           {detailState === 'done' && med && !group && (
-            <p className="mt-6 text-center text-sm text-navy-500">This brand is not part of a comparison group.</p>
+            <p className="mt-6 text-center text-sm text-muted">This brand is not part of a comparison group.</p>
           )}
         </div>
       </div>

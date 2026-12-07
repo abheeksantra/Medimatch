@@ -68,17 +68,17 @@ const TRUST_PILLARS = [
 
 export default function HowItWorksSection() {
   return (
-    <section id="how-it-works" className="bg-white py-16 sm:py-24">
+    <section id="how-it-works" className="bg-canvas py-16 sm:py-24">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Section Heading */}
         <div className="mx-auto max-w-2xl text-center">
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-navy-100 bg-navy-50 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-navy-700">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-line bg-subtle px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-ink-soft">
             How MediMatch Works
           </span>
-          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-navy-900 sm:text-4xl">
+          <h2 className="mt-4 font-display text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
             From prescription to clarity in four simple steps
           </h2>
-          <p className="mt-3 text-base text-navy-600 sm:text-lg">
+          <p className="mt-3 text-base text-muted sm:text-lg">
             Designed to turn complex pharmacy labels into clear, actionable comparisons for
             patients and caregivers.
           </p>
@@ -88,7 +88,7 @@ export default function HowItWorksSection() {
         <div className="relative mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
           {/* Desktop Connector Line */}
           <div
-            className="pointer-events-none absolute left-[12%] right-[12%] top-12 hidden h-0.5 bg-gradient-to-r from-navy-100 via-teal-200 to-navy-100 lg:block"
+            className="pointer-events-none absolute left-[12%] right-[12%] top-12 hidden h-0.5 bg-gradient-to-r from-line via-accent-line to-line lg:block"
             aria-hidden="true"
           />
 
@@ -97,26 +97,26 @@ export default function HowItWorksSection() {
             return (
               <div
                 key={item.step}
-                className="group relative flex flex-col rounded-3xl border border-navy-100 bg-white p-6 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-teal-300 hover:shadow-elevated"
+                className="group relative flex flex-col rounded-3xl border border-line bg-card p-6 shadow-soft transition-all duration-300 hover:-translate-y-1 hover:border-accent hover:shadow-elevated"
               >
                 <div className="flex items-center justify-between">
-                  <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl bg-navy-900 text-teal-400 shadow-sm transition-colors duration-300 group-hover:bg-teal-600 group-hover:text-white">
+                  <div className="relative z-10 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-icon shadow-sm transition-colors duration-300 group-hover:bg-accent group-hover:text-on-primary">
                     <Icon className="h-6 w-6" />
                   </div>
-                  <span className="font-mono text-sm font-bold text-navy-300 transition-colors group-hover:text-teal-600">
+                  <span className="font-mono text-sm font-bold text-faint transition-colors group-hover:text-accent">
                     STEP {item.step}
                   </span>
                 </div>
 
-                <h3 className="mt-5 font-display text-lg font-bold text-navy-900">
+                <h3 className="mt-5 font-display text-lg font-bold text-ink">
                   {item.title}
                 </h3>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-navy-600">
+                <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
                   {item.description}
                 </p>
 
-                <div className="mt-5 inline-flex w-fit items-center gap-1.5 rounded-full bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
-                  <CheckCircle2 className="h-3.5 w-3.5 text-teal-600" />
+                <div className="mt-5 inline-flex w-fit items-center gap-1.5 rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent-strong">
+                  <CheckCircle2 className="h-3.5 w-3.5 text-accent" />
                   <span>{item.badge}</span>
                 </div>
               </div>
@@ -127,8 +127,9 @@ export default function HowItWorksSection() {
         {/* Clinical Trust Banner */}
         <div
           id="clinical-trust"
-          className="mt-16 overflow-hidden rounded-3xl bg-navy-900 p-6 text-white shadow-elevated sm:p-10"
+          className="mt-16 overflow-hidden rounded-3xl border border-transparent bg-band p-6 text-white shadow-elevated dark:border-line sm:p-10"
         >
+          {/* The trust band is dark in both themes, so it uses fixed light text colours */}
           <div className="grid gap-8 lg:grid-cols-12 lg:items-center">
             <div className="lg:col-span-4">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-teal-500/20 px-3 py-1 text-xs font-semibold text-teal-300">
@@ -151,7 +152,7 @@ export default function HowItWorksSection() {
                 return (
                   <div
                     key={pillar.title}
-                    className="rounded-2xl border border-white/10 bg-white/5 p-5 backdrop-blur-sm transition-colors hover:border-teal-400/40 hover:bg-white/10"
+                    className="rounded-2xl border border-white/10 bg-white/5 p-5 transition-colors hover:border-teal-400/40 hover:bg-white/10"
                   >
                     <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-teal-500/20 text-teal-300">
                       <Icon className="h-5 w-5" />

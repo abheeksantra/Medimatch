@@ -35,7 +35,7 @@ export default function App() {
   );
 
   return (
-    <div className="flex min-h-screen flex-col bg-white text-navy-900">
+    <div className="flex min-h-screen flex-col bg-canvas text-ink">
       <Navbar onNavigate={scrollToSection} />
 
       <main className="flex-1">

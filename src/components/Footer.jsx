@@ -3,7 +3,7 @@ import { ShieldCheck, AlertCircle, ArrowUpRight } from 'lucide-react';
 
 export default function Footer() {
   return (
-    <footer className="border-t border-navy-800 bg-navy-950 text-navy-200">
+    <footer className="border-t border-navy-800 bg-band-deep text-navy-200 dark:border-line">
       <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-12">
           {/* Brand Summary */}

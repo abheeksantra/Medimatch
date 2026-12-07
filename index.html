@@ -3,6 +3,19 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!-- Apply the saved theme before the page paints (prevents a flash of the wrong theme) -->
+    <script>
+      (function () {
+        try {
+          if (localStorage.getItem('medimatch-theme') === 'dark') {
+            document.documentElement.classList.add('dark');
+          }
+        } catch (e) {
+          /* storage unavailable: stay on the light default */
+        }
+      })();
+    </script>
+    <meta name="theme-color" content="#F8FAFC" />
     <title>MediMatch — Find the right medicine. Compare with confidence.</title>
     <meta
       name="description"
@@ -16,7 +29,7 @@
       rel="stylesheet"
     />
   </head>
-  <body class="bg-white text-navy-900 antialiased selection:bg-teal-100 selection:text-navy-900">
+  <body class="bg-canvas text-ink antialiased selection:bg-accent-soft selection:text-ink">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

@@ -2,10 +2,109 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * MediMatch theme tokens
+ * ---------------------------------------------------------------------------
+ * Every themed colour is defined here once, as space-separated RGB channels so
+ * Tailwind opacity modifiers keep working (e.g. bg-card/80). Components use the
+ * semantic names from tailwind.config.js (bg-card, text-ink, border-line, ...)
+ * and switch automatically when <html> has the `dark` class.
+ */
 @layer base {
+  :root {
+    color-scheme: light;
+
+    --c-canvas: 248 250 252; /* page background   #F8FAFC */
+    --c-card: 255 255 255; /* card surface      #FFFFFF */
+    --c-subtle: 240 244 248; /* quiet surface     #F0F4F8 */
+    --c-subtle-strong: 217 226 236; /* chips             #D9E2EC */
+    --c-mint: 236 253 245; /* mint wash         #ECFDF5 */
+
+    --c-ink: 16 42 67; /* headings          #102A43 */
+    --c-ink-soft: 51 78 104; /* strong body       #334E68 */
+    --c-muted: 82 103 125; /* secondary text    #52677D */
+    --c-faint: 88 110 134; /* labels / hints    #586E86 (>= 4.5:1 on all light surfaces) */
+
+    --c-line: 226 232 240; /* borders           #E2E8F0 */
+    --c-line-strong: 203 213 225; /*                   #CBD5E1 */
+
+    --c-accent: 12 128 116; /* teal #0C8074: a touch deeper than #0D9488 so white text on it and teal text on white both reach 4.5:1 */
+    --c-accent-hover: 15 118 110;
+    --c-accent-strong: 15 118 110; /* teal text on soft #0F766E */
+    --c-accent-soft: 240 253 250; /* teal tint bg      #F0FDFA */
+    --c-accent-line: 153 246 228; /* teal border       #99F6E4 */
+
+    --c-primary: 10 37 64; /* navy buttons      #0A2540 */
+    --c-primary-hover: 27 58 87;
+    --c-primary-icon: 45 212 191; /* icon on primary   #2DD4BF */
+    --c-on-primary: 255 255 255; /* text on primary / accent */
+
+    --c-warn: 146 64 14;
+    --c-warn-icon: 217 119 6;
+    --c-warn-soft: 255 251 235;
+    --c-warn-line: 253 230 138;
+
+    --c-danger: 153 27 27;
+    --c-danger-soft: 254 242 242;
+    --c-danger-line: 254 202 202;
+
+    --c-band: 10 37 64; /* dark feature band (trust section) */
+    --c-band-deep: 6 24 43; /* footer */
+
+    --shadow-soft: 0 4px 24px -2px rgb(10 37 64 / 0.06), 0 2px 8px -2px rgb(10 37 64 / 0.04);
+    --shadow-elevated: 0 16px 40px -8px rgb(10 37 64 / 0.1), 0 4px 12px -2px rgb(10 37 64 / 0.05);
+    --grid-line: rgb(10 37 64 / 0.035);
+  }
+
+  .dark {
+    color-scheme: dark;
+
+    --c-canvas: 16 25 35; /* #101923 */
+    --c-card: 24 36 49; /* #182431 */
+    --c-subtle: 30 48 59; /* #1E303B */
+    --c-subtle-strong: 40 61 76;
+    --c-mint: 19 42 46;
+
+    --c-ink: 241 245 249; /* #F1F5F9 */
+    --c-ink-soft: 214 223 232;
+    --c-muted: 165 180 195; /* #A5B4C3 */
+    --c-faint: 138 155 173; /* #8A9BAD: >= 4.5:1 on card and subtle surfaces */
+
+    --c-line: 43 59 75; /* #2B3B4B */
+    --c-line-strong: 62 82 101;
+
+    --c-accent: 45 212 191; /* #2DD4BF */
+    --c-accent-hover: 94 234 212;
+    --c-accent-strong: 94 234 212;
+    --c-accent-soft: 21 52 56;
+    --c-accent-line: 31 95 93;
+
+    --c-primary: 45 212 191; /* teal buttons on dark navy */
+    --c-primary-hover: 94 234 212;
+    --c-primary-icon: 16 42 67;
+    --c-on-primary: 16 25 35;
+
+    --c-warn: 252 211 77;
+    --c-warn-icon: 251 191 36;
+    --c-warn-soft: 51 41 21;
+    --c-warn-line: 110 82 26;
+
+    --c-danger: 252 165 165;
+    --c-danger-soft: 58 26 30;
+    --c-danger-line: 120 40 44;
+
+    --c-band: 21 35 48;
+    --c-band-deep: 11 18 26;
+
+    --shadow-soft: 0 4px 24px -2px rgb(0 0 0 / 0.25), 0 2px 8px -2px rgb(0 0 0 / 0.2);
+    --shadow-elevated: 0 16px 40px -8px rgb(0 0 0 / 0.45), 0 4px 12px -2px rgb(0 0 0 / 0.25);
+    --grid-line: rgb(148 163 184 / 0.05);
+  }
+
   html {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    color: #0a2540;
+    color: rgb(var(--c-ink));
+    background-color: rgb(var(--c-canvas));
   }
 
   /* Keep section headings clear of the sticky navbar when jumping to them */
@@ -17,18 +116,33 @@
     font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
     letter-spacing: -0.02em;
   }
+
+  /* Smooth colour change only while the theme is being switched */
+  html.theme-switching,
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition: background-color 250ms ease, border-color 250ms ease, color 250ms ease,
+      fill 250ms ease, stroke 250ms ease, box-shadow 250ms ease !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html.theme-switching * {
+      transition: none !important;
+    }
+  }
 }
 
 @layer utilities {
   .bg-clinical-grid {
     background-image:
-      linear-gradient(to right, rgba(10, 37, 64, 0.035) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(10, 37, 64, 0.035) 1px, transparent 1px);
+      linear-gradient(to right, var(--grid-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--grid-line) 1px, transparent 1px);
     background-size: 36px 36px;
   }
 
   .glass-nav {
-    background: rgba(255, 255, 255, 0.86);
+    background: rgb(var(--c-card) / 0.86);
     backdrop-filter: blur(14px);
     -webkit-backdrop-filter: blur(14px);
   }
