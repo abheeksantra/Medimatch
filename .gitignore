@@ -11,8 +11,21 @@ __pycache__/
 *.pyc
 backend/medimatch.db
 
-# Local Claude Code preview config
-.claude/launch.json
+# Local Claude Code config (may hold machine-specific settings)
+.claude/
+
+# Local snapshots and recovery copies of the project
+.snap/
+recovered/
+
+# Keys and certificates
+*.pem
+*.key
+*.pfx
+
+# Test coverage output
+.coverage
+htmlcov/
 backend/.pytest_cache/
 .pytest_cache/
 

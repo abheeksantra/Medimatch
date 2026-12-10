@@ -21,9 +21,12 @@ backend/
 │   ├── importer.py      # Validating, transactional, idempotent CSV import
 │   ├── manifest.py      # SHA-256 manifest: create / check the source files
 │   ├── main.py          # API routes, startup, CORS, error handling
-│   ├── matching.py      # OCR text similarity lookup against the catalogue
+│   ├── aliases.py       # Alias tables (synonyms, brand shorthands) and query resolution
+│   ├── rx_parser.py     # Finds medicine lines in OCR text and parses them
+│   ├── rx_matcher.py    # Matches parsed prescription lines to catalogue formulations
 │   ├── schemas.py       # Pydantic response models
 │   └── verify_db.py     # Read-only database verification report
+├── data/aliases/        # Curated alias CSVs (committed)
 ├── data/cdci/           # Source CSVs (local only, git-ignored) + README + manifest.json (committed)
 ├── data/demo_medicines.csv  # Old Phase 1 demo data (no longer loaded)
 ├── db/schema.sql        # Tables, keys, constraints, indexes (idempotent)

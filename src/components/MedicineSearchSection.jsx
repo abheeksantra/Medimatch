@@ -15,7 +15,6 @@ import {
   ChevronRight,
   ArrowRight,
   Tag,
-  ShieldQuestion,
 } from 'lucide-react';
 import {
   searchMedicines,
@@ -25,7 +24,7 @@ import {
   listComparisonGroups,
   getComparisonGroup,
 } from '../services/api';
-import { orNotAvailable, formatSourceDate, splitCodes, CATALOGUE_MATCH_LABEL } from '../lib/format';
+import { orNotAvailable, CATALOGUE_MATCH_LABEL } from '../lib/format';
 
 const QUICK_SEARCH_CHIPS = ['Omniclav', 'Metformin', 'Atorvastatin', 'Pantoprazole', 'Cetirizine'];
 const RESULTS_PAGE_SIZE = 10;
@@ -35,18 +34,6 @@ function CatalogueBadge() {
     <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line-strong bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft">
       <Database className="h-3 w-3" />
       C-DAC catalogue
-    </span>
-  );
-}
-
-function LicenceBadge({ status }) {
-  return (
-    <span
-      title="Licence status as recorded in the C-DAC BrandMaster source. This record is not shown as regulator-verified."
-      className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-warn-line bg-warn-soft px-2.5 py-0.5 text-[11px] font-semibold text-warn"
-    >
-      <ShieldQuestion className="h-3 w-3" />
-      Licence status: {status || 'UNKNOWN'}
     </span>
   );
 }
@@ -191,6 +178,14 @@ function Pager({ pagination, onPage, label }) {
   );
 }
 
+/** Ingredients and strength, read from the generic name only when it ends with the dose form. */
+function ingredientsAndStrength(generic) {
+  const name = generic?.name || '';
+  const form = (generic?.dose_form_names || '').trim();
+  if (!form || !name.toLowerCase().endsWith(` ${form.toLowerCase()}`)) return null;
+  return name.slice(0, name.length - form.length - 1).trim() || null;
+}
+
 function Field({ label, children }) {
   return (
     <div>
@@ -231,6 +226,26 @@ function ClinicalText({ generic }) {
   );
 }
 
+/** Data source, collapsed by default. */
+function SourceInfo({ dataSource }) {
+  if (!dataSource) return null;
+  return (
+    <details className="group mt-3 rounded-2xl border border-line bg-subtle/50 px-4 py-3">
+      <summary className="cursor-pointer list-none text-xs font-semibold text-ink-soft">
+        <span className="inline-flex items-center gap-1.5">
+          <Database className="h-3.5 w-3.5 text-accent" />
+          Source information
+          <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" />
+        </span>
+      </summary>
+      <dl className="mt-3 text-xs leading-relaxed">
+        <dt className="font-semibold text-muted">Data source</dt>
+        <dd className="mt-0.5 text-ink-soft">{dataSource}</dd>
+      </dl>
+    </details>
+  );
+}
+
 /** Comparison group: generic formulation + its four catalogue-linked brands. */
 function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
   const rows = [
@@ -238,15 +253,11 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
     ['Product', (b) => b.product_name],
     ['Manufacturer / supplier', (b) => b.manufacturer],
     ['Supplier country', (b) => orNotAvailable(b.supplier.country)],
-    ['Dose form', (b) => orNotAvailable(b.generic.dose_form_names)],
-    ['Route code(s)', (b) => splitCodes(b.generic.route_of_administration_codes)],
-    ['Licence status (source)', (b) => b.license_status],
-    ['Source last updated', (b) => formatSourceDate(b.source_last_updated_on)],
-    ['C-DAC Brand ID', (b) => <span className="font-mono">{b.id}</span>],
+    ['Dosage form', (b) => orNotAvailable(b.generic.dose_form_names)],
   ];
   return (
     <div className="mt-8 rounded-3xl border border-accent-line bg-card p-6 shadow-elevated sm:p-8">
-      <div className="flex flex-col justify-between gap-4 border-b border-line pb-5 lg:flex-row lg:items-start">
+      <div className="border-b border-line pb-5">
         <div className="flex items-start gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
             <Layers className="h-5 w-5" />
@@ -257,6 +268,11 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
             </p>
             <h4 className="mt-1 font-display text-lg font-bold text-ink">{group.generic.name}</h4>
             <div className="mt-2 flex flex-wrap gap-2">
+              {group.generic.dose_form_names && (
+                <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-semibold text-accent-strong">
+                  {group.generic.dose_form_names}
+                </span>
+              )}
               <CategoryBadge category={group.category} />
               <span className="rounded-full bg-subtle-strong px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft">
                 {group.brands.length} catalogue-linked brands
@@ -264,18 +280,6 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
             </div>
           </div>
         </div>
-        <dl className="grid shrink-0 grid-cols-2 gap-x-6 gap-y-2 text-xs lg:w-96">
-          <Field label="C-DAC Generic ID">
-            <span className="font-mono">{group.generic.id}</span>
-          </Field>
-          <Field label="Dose form">{orNotAvailable(group.generic.dose_form_names)}</Field>
-          <Field label="Substance IDs">
-            <span className="font-mono">{splitCodes(group.generic.substance_identifiers)}</span>
-          </Field>
-          <Field label="Route code(s)">
-            <span className="font-mono">{splitCodes(group.generic.route_of_administration_codes)}</span>
-          </Field>
-        </dl>
       </div>
 
       <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-warn-line bg-warn-soft/70 px-4 py-3 text-xs leading-relaxed text-warn">
@@ -893,7 +897,6 @@ export default function MedicineSearchSection({ externalSearch }) {
                   {orNotAvailable(med.generic.dose_form_names)}
                 </span>
                 <CategoryBadge category={med.category} />
-                <LicenceBadge status={med.license_status} />
                 <CatalogueBadge />
               </div>
 
@@ -904,29 +907,20 @@ export default function MedicineSearchSection({ externalSearch }) {
                 {med.supplier.country ? ` (${med.supplier.country})` : ''}
               </p>
 
-              <dl className="mt-5 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2 lg:grid-cols-3">
-                <Field label="Product">{med.product_name}</Field>
-                <Field label="Generic formulation">{med.generic.name}</Field>
-                <Field label="Route code(s) (source)">
-                  <span className="font-mono">{splitCodes(med.generic.route_of_administration_codes)}</span>
-                </Field>
-                <Field label="Substance IDs">
-                  <span className="font-mono">{splitCodes(med.generic.substance_identifiers)}</span>
-                </Field>
-                <Field label="C-DAC Brand ID">
-                  <span className="font-mono">{med.id}</span>
-                </Field>
-                <Field label="Brand record last updated (source)">{formatSourceDate(med.source_last_updated_on)}</Field>
-                <Field label="Licence number">{orNotAvailable(med.license_number)}</Field>
-                <Field label="Generic source regulatory field">{orNotAvailable(med.generic.source_regulatory)}</Field>
-                <Field label="Data source">{med.data_source}</Field>
+              <dl className="mt-5 grid grid-cols-1 gap-x-6 gap-y-3 text-sm sm:grid-cols-2">
+                <Field label="Brand">{med.product_name}</Field>
+                <Field label="Generic name">{med.generic.name}</Field>
+                {ingredientsAndStrength(med.generic) && (
+                  <Field label="Active ingredients and strength">{ingredientsAndStrength(med.generic)}</Field>
+                )}
+                <Field label="Dosage form">{orNotAvailable(med.generic.dose_form_names)}</Field>
               </dl>
               <p className="mt-4 text-xs text-warn">
-                Licence status is {med.license_status} in the source data, so this record is not shown as
-                regulator-verified or approved. No price, MRP, pack size or availability is in the source.
+                No price, MRP, pack size or availability is in the source.
               </p>
 
               <ClinicalText generic={med.generic} />
+              <SourceInfo dataSource={med.data_source} />
             </div>
           )}
 

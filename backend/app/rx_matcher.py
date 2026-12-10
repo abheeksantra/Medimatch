@@ -50,27 +50,24 @@ from .rx_parser import (
 NO_STRUCTURE = "no ingredient, strength or dosage-form structure"
 
 EXACT = "exact"
-DIFFERENT_STRENGTH = "different_strength"
-COMBINATION = "combination"
+# An exact catalogue match whose prescription reading still needs confirming
+# (low OCR confidence, OCR-corrected text, or a possible medicine line)
 UNCERTAIN = "uncertain"
 NO_MATCH = "no_match"
 
 CATEGORY_LABELS = {
     EXACT: "Exact catalogue match",
-    DIFFERENT_STRENGTH: "Same ingredient, different strength",
-    COMBINATION: "Combination product (contains additional active ingredients)",
-    UNCERTAIN: "Partial or uncertain match: manual verification required",
-    NO_MATCH: "No reliable match found",
+    UNCERTAIN: "Exact catalogue match: confirm the prescription reading",
+    NO_MATCH: "No exact catalogue matches found",
 }
 CATEGORY_HELP = {
-    EXACT: "Ingredient, strength, dosage form, route and release type match the catalogue record. "
-           "Verify the formulation; this is not a substitution recommendation.",
-    DIFFERENT_STRENGTH: "Same active ingredient(s) and formulation, but a different strength. Not an exact match.",
-    COMBINATION: "Contains the prescribed ingredient plus other active ingredients. Not an exact match.",
-    UNCERTAIN: "Some attributes could not be confirmed or differ. Check with a pharmacist.",
-    NO_MATCH: "No catalogue record matched the prescribed ingredient(s) and formulation.",
+    EXACT: "Ingredient set, strength of every ingredient, dosage form, route and release type match the "
+           "catalogue record. Verify the formulation; this is not a substitution recommendation.",
+    UNCERTAIN: "These records match the ingredients, strengths and formulation as read, but the prescription "
+               "reading itself needs confirming. Check with a pharmacist.",
+    NO_MATCH: "No catalogue record has the same ingredients, strengths and formulation as the prescription line.",
 }
-CATEGORY_LIMITS = {EXACT: 12, DIFFERENT_STRENGTH: 8, COMBINATION: 6, UNCERTAIN: 6}
+CATEGORY_LIMITS = {EXACT: 12, UNCERTAIN: 12}
 DISCLAIMER = (
     "Catalogue matching only, not medical advice. A match means the catalogue record has the same "
     "listed ingredient(s), strength and formulation as the text read from the prescription. It is not "
@@ -158,78 +155,36 @@ def _fmt_strength(s: Optional[Strength]) -> str:
 
 
 def classify(line: ParsedLine, f: CatalogueFormulation) -> Optional[tuple[str, list[str]]]:
-    """Return (category, reasons) or None when the record must not be shown at all."""
+    """Return (category, reasons) for an exact catalogue match, or None: a record that is not an exact
+    match (other strength, extra or missing ingredients, other form, route or release) is never shown."""
     rx = {i.canonical: i for i in line.ingredients}
-    rx_set, cat_set = frozenset(rx), f.ingredient_set
-    if not rx_set or not (rx_set & cat_set):
-        return None  # different active ingredient(s): never shown
-
-    # Dosage form and route are filters, not ranking signals
-    if line.dosage_form and f.form and line.dosage_form != f.form:
+    # 1. The complete normalised active-ingredient set must be identical
+    if not rx or frozenset(rx) != f.ingredient_set:
         return None
-    if line.route and line.route_source == "stated" and f.route and line.route != f.route:
+    # 2. Every ingredient needs a stated strength equal to the catalogue strength, and no conflicting salt
+    for c in f.components:
+        p = rx[c.canonical]
+        if p.strength is None or c.strength is None or not p.strength.same_as(c.strength):
+            return None
+        rx_salt, cat_salt = _salt_core(p.salt, c.canonical), _salt_core(c.salt, c.canonical)
+        if rx_salt and cat_salt and rx_salt != cat_salt:
+            return None
+    # 3. Dosage form must be known and the same
+    if line.dosage_form is None or f.form is None or line.dosage_form != f.form:
+        return None
+    # 4. Route must agree when both are known
+    if line.route and f.route and line.route != f.route:
+        return None
+    # 5. Release type must agree (unstated means standard release)
+    if (line.release or "standard") != f.release:
         return None
 
     reasons: list[str] = []
-    uncertain = False
-
-    if cat_set > rx_set:
-        extra = ", ".join(sorted(cat_set - rx_set))
-        reasons.append(f"Also contains {extra}.")
-        for c in f.components:
-            if c.canonical in rx and rx[c.canonical].strength and c.strength:
-                same = rx[c.canonical].strength.same_as(c.strength)
-                reasons.append(
-                    f"{c.canonical.capitalize()} {c.strength.display}"
-                    + (" (same strength as prescribed)." if same else f" (prescribed {rx[c.canonical].strength.display}).")
-                )
-        return COMBINATION, reasons
-    if cat_set < rx_set:
-        missing = ", ".join(sorted(rx_set - cat_set))
-        return UNCERTAIN, [f"Contains only some of the prescribed ingredients; lacks {missing}."]
-    if cat_set != rx_set:
-        return None  # overlapping but different combinations are not related enough to show
-
-    # Same ingredient set: compare strength of every ingredient
-    strength_differs, strength_unknown = [], []
-    for c in f.components:
-        p = rx[c.canonical]
-        if p.strength is None or c.strength is None:
-            strength_unknown.append(c.canonical)
-        elif not p.strength.same_as(c.strength):
-            strength_differs.append(f"{c.canonical.capitalize()} {c.strength.display} (prescribed {p.strength.display})")
-        rx_salt, cat_salt = _salt_core(p.salt, c.canonical), _salt_core(c.salt, c.canonical)
-        if rx_salt and cat_salt and rx_salt != cat_salt:
-            uncertain = True
-            reasons.append(f"Salt differs: catalogue lists {c.salt}, prescription says {p.salt}.")
-
-    if strength_differs and not strength_unknown:
-        return DIFFERENT_STRENGTH, strength_differs
-    if strength_unknown:
-        uncertain = True
-        reasons.append("Strength could not be confirmed: " + ", ".join(
-            f"{c.canonical.capitalize()} {_fmt_strength(c.strength)} in catalogue" for c in f.components
-        ) + ".")
-
-    if line.dosage_form is None:
-        uncertain = True
-        reasons.append(f"Dosage form not stated on the prescription; catalogue record is {LABELS.get(f.form, 'an unknown form').lower()}.")
-    rx_release = line.release or "standard"
-    if rx_release != f.release:
-        uncertain = True
-        if line.release is None:
-            reasons.append(f"Catalogue record is {LABELS.get(f.release, f.release).lower()}; the prescription does not state a release type.")
-        else:
-            reasons.append(f"Release type differs: prescribed {LABELS.get(rx_release, rx_release).lower()}, catalogue {LABELS.get(f.release, f.release).lower()}.")
-
     if any(i.ocr_corrected_from for i in line.ingredients):
-        uncertain = True
         reasons.append("Ingredient name was corrected from unclear OCR text.")
     if line.confidence is not None and line.confidence < 70:
-        uncertain = True
         reasons.append("OCR confidence for this line is low.")
-
-    if uncertain:
+    if reasons:
         return UNCERTAIN, reasons
     return EXACT, ["Same ingredient(s), strength, dosage form, route and release type as written."]
 
@@ -430,14 +385,14 @@ def match_line(line: ParsedLine, formulations: list[CatalogueFormulation], index
     _apply_shorthand(line, index)
     brand_note, brand_in_catalogue = _apply_brand(line, formulations, index)
 
-    buckets: dict[str, list[dict]] = {EXACT: [], DIFFERENT_STRENGTH: [], COMBINATION: [], UNCERTAIN: []}
-    excluded_other_form = 0
+    buckets: dict[str, list[dict]] = {EXACT: [], UNCERTAIN: []}
+    excluded = 0  # records sharing a prescribed ingredient that are not exact matches
     rx_set = frozenset(i.canonical for i in line.ingredients)
     for f in formulations:
         result = classify(line, f)
         if result is None:
-            if rx_set and f.ingredient_set == rx_set:
-                excluded_other_form += len(f.brands)
+            if rx_set & f.ingredient_set:
+                excluded += len(f.brands)
             continue
         category, reasons = result
         for b in f.brands:
@@ -449,12 +404,12 @@ def match_line(line: ParsedLine, formulations: list[CatalogueFormulation], index
                 "catalogue_formulation": f.generic_name,
             })
 
-    status = next((c for c in (EXACT, DIFFERENT_STRENGTH, COMBINATION, UNCERTAIN) if buckets[c]), NO_MATCH)
+    status = next((c for c in (EXACT, UNCERTAIN) if buckets[c]), NO_MATCH)
     if status != EXACT and line.ingredients:
         line.review_reasons.append("No exact catalogue match was found for this line.")
 
     groups = []
-    for category in (EXACT, DIFFERENT_STRENGTH, COMBINATION, UNCERTAIN):
+    for category in (EXACT, UNCERTAIN):
         items = buckets[category]
         if items:
             groups.append({
@@ -486,7 +441,7 @@ def match_line(line: ParsedLine, formulations: list[CatalogueFormulation], index
         "review_reasons": list(dict.fromkeys(line.review_reasons)),
         "status": status,
         "status_label": CATEGORY_LABELS[status],
-        "excluded_other_formulations": excluded_other_form,
+        "excluded_non_exact": excluded,
         "groups": groups,
     }
 
@@ -506,25 +461,20 @@ def _known_brand_only(text_: str, formulations: list[CatalogueFormulation], inde
 
 
 def _needs_confirmation(result: dict) -> dict:
-    """A possible medicine line is never shown with exact matches: they become uncertain."""
+    """A possible medicine line is never shown as exact: its exact matches need confirmation."""
     result["detection"] = "known_brand_only"
     result["review_required"] = True
-    groups = {g["category"]: g for g in result["groups"]}
-    exact = groups.pop(EXACT, None)
-    if exact:
-        for c in exact["candidates"]:
+    candidates, total = [], 0
+    for g in result["groups"]:
+        for c in g["candidates"]:
             c["category"], c["category_label"] = UNCERTAIN, CATEGORY_LABELS[UNCERTAIN]
-        uncertain = groups.get(UNCERTAIN)
-        if uncertain:
-            uncertain["candidates"] = exact["candidates"] + uncertain["candidates"]
-            uncertain["total"] += exact["total"]
-        else:
-            groups[UNCERTAIN] = exact | {"category": UNCERTAIN, "label": CATEGORY_LABELS[UNCERTAIN],
-                                         "help": CATEGORY_HELP[UNCERTAIN]}
-    # The would-be exact records stay first, but labelled uncertain
-    order = [UNCERTAIN, DIFFERENT_STRENGTH, COMBINATION] if exact else [DIFFERENT_STRENGTH, COMBINATION, UNCERTAIN]
-    result["groups"] = [groups[c] for c in order if c in groups]
-    result["status"] = result["groups"][0]["category"] if result["groups"] else NO_MATCH
+        candidates += g["candidates"]
+        total += g["total"]
+    result["groups"] = [{
+        "category": UNCERTAIN, "label": CATEGORY_LABELS[UNCERTAIN], "help": CATEGORY_HELP[UNCERTAIN],
+        "total": total, "candidates": candidates[: CATEGORY_LIMITS[UNCERTAIN]],
+    }] if candidates else []
+    result["status"] = UNCERTAIN if candidates else NO_MATCH
     result["status_label"] = CATEGORY_LABELS[result["status"]]
     return result
 

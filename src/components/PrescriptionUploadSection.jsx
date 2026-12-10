@@ -51,8 +51,6 @@ function imageHeight(input) {
 
 const CATEGORY_STYLES = {
   exact: 'border-accent-line bg-accent-soft text-accent-strong',
-  different_strength: 'border-warn-line bg-warn-soft text-warn',
-  combination: 'border-warn-line bg-warn-soft text-warn',
   uncertain: 'border-warn-line bg-warn-soft text-warn',
   no_match: 'border-line-strong bg-subtle text-ink-soft',
 };
@@ -724,9 +722,9 @@ function ResultLine({ line, onCompareMedicine }) {
       {line.groups.length === 0 ? (
         <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-soft">
           <AlertTriangle className="h-4 w-4 text-warn-icon" />
-          No reliable match found in the catalogue.
-          {line.excluded_other_formulations > 0 &&
-            ` ${line.excluded_other_formulations} record(s) with the same ingredient but a different form or route were excluded.`}
+          No exact catalogue matches found.
+          {line.excluded_non_exact > 0 &&
+            ` ${line.excluded_non_exact} record(s) with a different strength, ingredient set or formulation were not shown.`}
         </p>
       ) : (
         <div className="mt-4 space-y-4">

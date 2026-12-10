@@ -62,13 +62,16 @@ const glyco = byBrand('Glycomet 500');
 const ignoredText = body.ignored_lines.map((i) => i.text.toLowerCase()).join(' | ');
 const checks = [
   ['exactly three medicine lines extracted', body.lines.length === 3],
-  ['Dolo 650: Parafizz is an exact match', names(dolo, 'exact').has('Parafizz')],
-  ['Dolo 650: Paracad, Paratas only under different strength',
-    ['Paracad', 'Paratas'].every((n) => names(dolo, 'different_strength').has(n) && !names(dolo, 'exact').has(n))],
+  ['Dolo 650: only Parafizz, PCM, Welset, XTPara (650 mg oral tablet)',
+    [...everything(dolo)].sort().join() === ['PCM', 'Parafizz', 'Welset', 'XTPara'].join()],
+  ['Dolo 650: 500 mg Paracad and Paratas not shown anywhere',
+    !['Paracad', 'Paratas'].some((n) => everything(dolo).has(n))],
   ['Telma 40: Telast, Telgard, Telstat exact', ['Telast', 'Telgard', 'Telstat'].every((n) => names(telma, 'exact').has(n))],
   ['Glycomet 500: Zomet exact', names(glyco, 'exact').has('Zomet')],
-  ['Glycomet 500: Metfor-g is a combination, not exact',
-    names(glyco, 'combination').has('Metfor-g') && !names(glyco, 'exact').has('Metfor-g')],
+  ['Glycomet 500: combination Metfor-g not shown anywhere', !everything(glyco).has('Metfor-g')],
+  ['all three lines: only exact matches, no other strengths or combinations',
+    [dolo, telma, glyco].every((l) => l?.groups.length === 1 && l.groups[0].category === 'exact'
+      && l.groups[0].candidates.every((c) => !c.catalogue_formulation.includes(' and ')))],
   ['Glycomet 500: Metolar (metoprolol) rejected', !everything(glyco).has('Metolar')],
   ['header, watermark and footer ignored',
     ['demo clinic', 'not valid for treatment', 'page 1 of 1'].every((s) => ignoredText.includes(s))],

@@ -55,7 +55,7 @@ def test_ocr_brand_alias_keeps_low_confidence_review(client):
 
 def test_ocr_brand_alias_does_not_change_strength(client):
     line = rx(client, "1. Accutane 10 mg capsule")
-    assert line["status"] == "different_strength" and not names(line, "exact")
+    assert line["status"] == "no_match" and line["groups"] == []
 
 
 def test_ocr_brand_alias_cross_checks_written_ingredient(client):
@@ -217,7 +217,7 @@ def test_brand_alias_without_unit_is_a_possible_line(client):
     line = body["lines"][0]
     assert line["detection"] == "known_brand_only" and line["review_required"]
     assert [(i["canonical_name"], i["strength"]) for i in line["parsed"]["ingredients"]] == [("isotretinoin", None)]
-    assert line["status"] == "uncertain" and not names(line, "exact")
+    assert line["status"] == "no_match" and line["groups"] == []  # no strength unit: nothing is exact
     assert "Possible medicine line" in line["review_reasons"][0]
 
 
@@ -237,7 +237,12 @@ def test_other_unstructured_lines_stay_ignored(client, noise):
 def test_possible_line_keeps_prescription_order(client):
     body = _possible(client, "1. Dolo 650 - Paracetamol 650 mg tablet\n2. Accutane 20\n3. Telma 40 - Telmisartan 40 mg tablet")
     assert [l["detection"] for l in body["lines"]] == ["structure", "known_brand_only", "structure"]
-    assert [l["status"] for l in body["lines"]] == ["exact", "uncertain", "exact"]
+    assert [l["status"] for l in body["lines"]] == ["exact", "no_match", "exact"]
+
+
+def test_manual_search_still_shows_other_strengths(client):
+    gens = {m["generic"]["name"] for m in search(client, "Paracetamol")["medicines"]}
+    assert {"Acetaminophen 500 mg oral tablet", "Acetaminophen 650 mg oral tablet"} <= gens
 
 
 def test_header_band_brand_is_not_promoted(client):

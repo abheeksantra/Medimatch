@@ -56,7 +56,7 @@ const TRUST_PILLARS = [
     icon: FileCheck2,
     title: 'Clearly Labelled Data',
     detail:
-      'Every record shows its C-DAC identifiers and source. Licence status is UNKNOWN in the source, so nothing is shown as regulator-approved. Categories are heuristic demo labels.',
+      'Every record shows its C-DAC identifiers and source. Categories are heuristic demo labels.',
   },
   {
     icon: Sparkles,

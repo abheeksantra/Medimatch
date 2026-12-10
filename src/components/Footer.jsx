@@ -69,8 +69,8 @@ export default function Footer() {
             <div className="col-span-2 sm:col-span-1">
               <h3 className="text-xs font-bold uppercase tracking-wider text-white">Sample Data</h3>
               <p className="mt-3 text-xs leading-relaxed text-navy-300">
-                College project demo. Uses a 1,200-brand sample of the C-DAC CDCI catalogue.
-                Licence status is unknown in the source, and it contains no prices.
+                College project demo. Uses a 1,200-brand sample of the C-DAC CDCI catalogue,
+                which contains no prices.
               </p>
               <a
                 href="#search-medicines"

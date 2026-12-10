@@ -257,7 +257,7 @@ class MatchCandidateOut(BaseModel):
 
 
 class MatchGroupOut(BaseModel):
-    category: str  # exact | different_strength | combination | uncertain
+    category: str  # exact | uncertain (exact match whose reading needs confirmation)
     label: str
     help: str
     total: int
@@ -272,9 +272,9 @@ class PrescriptionLineOut(BaseModel):
     parsed: ParsedLineOut
     review_required: bool
     review_reasons: List[str]
-    status: str  # exact | different_strength | combination | uncertain | no_match
+    status: str  # exact | uncertain | no_match
     status_label: str
-    excluded_other_formulations: int
+    excluded_non_exact: int  # records with a prescribed ingredient that are not exact matches (not returned)
     groups: List[MatchGroupOut]
 
 

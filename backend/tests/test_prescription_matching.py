@@ -62,9 +62,12 @@ def test_dolo_650(synthetic):
     assert "Paracetamol = Acetaminophen" in ing[0]["alias_note"]
     assert line["parsed"]["dosage_form"] == "Tablet" and line["parsed"]["route"] == "Oral"
     assert line["status"] == "exact"
-    assert "Parafizz" in names(line, "exact")
-    assert {"Paracad", "Paratas"} <= names(line, "different_strength")
-    assert not {"Paracad", "Paratas"} & names(line, "exact")
+    assert [g["category"] for g in line["groups"]] == ["exact"]
+    assert all_names(line) == {"Parafizz", "PCM", "Welset", "XTPara"}
+    assert {c["catalogue_formulation"] for g in line["groups"] for c in g["candidates"]} == {
+        "Acetaminophen 650 mg oral tablet"}
+    assert not {"Paracad", "Paratas"} & all_names(line)  # 500 mg: excluded completely
+    assert line["excluded_non_exact"] > 0
     assert "not in the catalogue" in line["parsed"]["brand_note"]
 
 
@@ -75,16 +78,36 @@ def test_telma_40(synthetic):
     for c in exact:  # each exact match was validated on every attribute
         assert c["catalogue_formulation"] == "Telmisartan 40 mg oral tablet"
         assert c["medicine"]["generic"]["dose_form_names"] == "Oral tablet"
-    assert all("40 mg" not in c["catalogue_formulation"] or "and" in c["catalogue_formulation"]
-               for g in line["groups"] if g["category"] == "different_strength" for c in g["candidates"])
+    assert [g["category"] for g in line["groups"]] == ["exact"]  # no 20/80 mg or combinations
 
 
 def test_glycomet_500(synthetic):
     line = synthetic["lines"][2]
     assert "Zomet" in names(line, "exact")
-    assert "Metfor-g" in names(line, "combination")
-    assert "Metfor-g" not in names(line, "exact")
+    assert [g["category"] for g in line["groups"]] == ["exact"]
+    assert "Metfor-g" not in all_names(line)  # combination: excluded completely
     assert "Metolar" not in all_names(line)  # metoprolol: rejected completely
+
+
+def test_only_exact_categories_are_ever_returned(client):
+    text = "\n".join([
+        "1. Dolo 650 - Paracetamol 650 mg tablet", "2. Paracetamol 500 mg tablet", "3. Metformin 500 mg tablet",
+        "4. Telmisartan 40 mg", "5. Paracetamol 650 mg ER tablet", "6. Amoxicillin 500 mg capsule",
+        "7. Paracetamol 600 mg tablet", "8. Ceftriaxone 1 g tablet", "9. Telast 40",
+    ])
+    for line in match(client, text)["lines"]:
+        assert line["status"] in {"exact", "uncertain", "no_match"}
+        assert all(g["category"] in {"exact", "uncertain"} for g in line["groups"])
+        for c in (c for g in line["groups"] for c in g["candidates"]):
+            # every candidate has exactly the prescribed ingredients and strengths
+            assert " and " not in c["catalogue_formulation"]
+
+
+def test_no_exact_match_shows_nothing(client):
+    line = match(client, "Paracetamol 600 mg tablet")["lines"][0]
+    assert line["status"] == "no_match" and line["groups"] == []
+    assert line["status_label"] == "No exact catalogue matches found"
+    assert line["review_required"]
 
 
 def test_no_unrelated_brands_anywhere(synthetic):
@@ -127,16 +150,16 @@ def test_units_are_rescaled_never_rounded():
 def test_500_vs_650_strength(client):
     line = match(client, "Paracetamol 500 mg tablet")["lines"][0]
     assert {"Paracad", "Paratas"} <= names(line, "exact")
-    assert "Parafizz" in names(line, "different_strength")
-    assert "Parafizz" not in names(line, "exact")
+    assert "Parafizz" not in all_names(line)  # 650 mg: never shown for 500 mg
 
 
 def test_single_ingredient_vs_combination(client):
     line = match(client, "Metformin 500 mg tablet")["lines"][0]
     for c in (c for g in line["groups"] if g["category"] == "exact" for c in g["candidates"]):
         assert " and " not in c["catalogue_formulation"]
-    combo = [c for g in line["groups"] if g["category"] == "combination" for c in g["candidates"]]
-    assert combo and all("Also contains" in c["reasons"][0] for c in combo)
+    assert [g["category"] for g in line["groups"]] == ["exact"]
+    assert not any(" and " in c["catalogue_formulation"] for g in line["groups"] for c in g["candidates"])
+    assert line["excluded_non_exact"] > 0  # the combinations exist but are not returned
 
 
 def test_metformin_vs_metoprolol(client):
@@ -152,14 +175,13 @@ def test_tablet_vs_injection(client):
     assert inj["status"] == "exact"
     assert all("injection" in c["catalogue_formulation"] for g in inj["groups"] for c in g["candidates"])
     tab = match(client, "Ceftriaxone 1 g tablet")["lines"][0]
-    assert tab["status"] == "no_match" and tab["excluded_other_formulations"] > 0
+    assert tab["status"] == "no_match" and tab["groups"] == [] and tab["excluded_non_exact"] > 0
 
 
 def test_immediate_vs_extended_release(client):
     line = match(client, "Paracetamol 650 mg ER tablet")["lines"][0]
     assert line["parsed"]["release"] == "Modified / extended release"
-    assert not names(line, "exact")
-    assert "Parafizz" in names(line, "uncertain")
+    assert line["status"] == "no_match" and line["groups"] == []  # release type must match
 
 
 def test_oral_vs_topical(client):
@@ -196,8 +218,10 @@ def test_header_footer_and_watermark_by_layout(client):
 def test_garbled_ingredient_needs_review_not_exact(client):
     line = match(client, "2. Teimisartan 40 mg tabiet")["lines"][0]
     assert line["parsed"]["ingredients"][0]["ocr_corrected_from"] == "teimisartan"
-    assert line["status"] != "exact" and line["review_required"]
-    assert "Telast" in names(line, "uncertain")
+    assert line["status"] == "no_match" and line["review_required"]  # "tabiet": dosage form unreadable
+    corrected = match(client, "2. Teimisartan 40 mg tablet")["lines"][0]
+    assert corrected["status"] == "uncertain" and not names(corrected, "exact")
+    assert "Telast" in names(corrected, "uncertain")  # exact record, reading needs confirmation
 
 
 def test_unreadable_ingredient_is_never_guessed(client):
@@ -229,7 +253,7 @@ def test_missing_strength(client):
 
 def test_missing_dosage_form(client):
     line = match(client, "Telmisartan 40 mg")["lines"][0]
-    assert not names(line, "exact") and "Telast" in names(line, "uncertain")
+    assert line["status"] == "no_match" and line["groups"] == []  # dosage form must match
     assert "Dosage form not stated." in line["review_reasons"]
 
 
