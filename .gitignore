@@ -42,3 +42,7 @@ superuser-password.txt
 backend/data/cdci/*
 !backend/data/cdci/README.md
 !backend/data/cdci/manifest.json
+
+
+# Vercel CLI project link (vercel link)
+.vercel
