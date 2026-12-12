@@ -1,5 +1,6 @@
 // Thin client for the MediMatch FastAPI backend.
 // In development, Vite proxies /api to http://127.0.0.1:8000 (see vite.config.js).
+// In production (Vercel) the API is served from the same domain under /api.
 // Set VITE_API_BASE_URL to call a backend on a different host.
 import { buildMatchPayload } from '../lib/ocrPayload';
 
@@ -21,22 +22,30 @@ async function request(path, options = {}) {
     });
   } catch {
     throw new ApiError(
-      'Cannot reach the MediMatch backend. Start it with backend\\run.ps1 and try again.',
+      import.meta.env.DEV
+        ? 'Cannot reach the MediMatch backend. Start it with backend\\run.ps1 and try again.'
+        : 'Cannot reach the MediMatch service. Check your internet connection and try again.',
       0
     );
   }
 
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
+    let serverDetail = false;
     try {
       const body = await response.json();
-      if (typeof body.detail === 'string') detail = body.detail;
+      if (typeof body.detail === 'string') {
+        detail = body.detail;
+        serverDetail = true;
+      }
     } catch {
       /* non-JSON error body */
     }
-    // The Vite proxy answers 5xx when the backend is not running
-    if (response.status >= 500) {
-      detail = 'The MediMatch backend is not responding. Start it with backend\\run.ps1 and try again.';
+    if (response.status >= 500 && !serverDetail) {
+      // Locally the Vite proxy answers 5xx when the backend is not running
+      detail = import.meta.env.DEV
+        ? 'The MediMatch backend is not responding. Start it with backend\\run.ps1 and try again.'
+        : 'The MediMatch service is temporarily unavailable. Please try again in a moment.';
     }
     throw new ApiError(detail, response.status);
   }

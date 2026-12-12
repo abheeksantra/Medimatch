@@ -9,6 +9,7 @@ import {
   Sparkles,
   FileCheck2,
 } from 'lucide-react';
+import { DATASET_COPY } from '../lib/dataset';
 
 const STEPS = [
   {
@@ -24,7 +25,7 @@ const STEPS = [
     icon: FlaskConical,
     title: 'Check the Catalogue Record',
     description:
-      "See each brand's generic formulation, dose form, manufacturer and source details from the C-DAC catalogue.",
+      DATASET_COPY.howItWorksDetails,
     badge: 'Catalogue Lookup',
   },
   {
@@ -32,7 +33,7 @@ const STEPS = [
     icon: Scale,
     title: 'Open the Comparison Group',
     description:
-      'Review the four brands linked to the same C-DAC generic formulation record side by side, with manufacturer and source details.',
+      DATASET_COPY.howItWorksGroup,
     badge: 'Catalogue Match',
   },
   {
@@ -50,13 +51,13 @@ const TRUST_PILLARS = [
     icon: ShieldCheck,
     title: 'Transparent Grouping Rule',
     detail:
-      'Brands are grouped only when they share one C-DAC Generic Identifier. That is a data-linkage rule, not proof of clinical interchangeability.',
+      DATASET_COPY.trustGrouping,
   },
   {
     icon: FileCheck2,
     title: 'Clearly Labelled Data',
     detail:
-      'Every record shows its C-DAC identifiers and source. Categories are heuristic demo labels.',
+      DATASET_COPY.trustLabelled,
   },
   {
     icon: Sparkles,

@@ -41,6 +41,7 @@ def wait_for_database(engine: Engine, timeout_seconds: float = 30.0) -> None:
         except (OperationalError, InterfaceError) as exc:
             if time.monotonic() >= deadline:
                 raise RuntimeError(
-                    "PostgreSQL is not reachable. Start it with backend\\scripts\\db.ps1 start."
+                    "PostgreSQL is not reachable. Check DATABASE_URL, or locally start it with "
+                    "backend\\scripts\\db.ps1 start."
                 ) from exc
             time.sleep(1.0)

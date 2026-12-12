@@ -1,0 +1,34 @@
+# Never upload these to Vercel (the CLI does not read .gitignore for every case)
+.env
+.env.*
+!.env.example
+!.env.demo
+**/.env
+node_modules/
+dist/
+.snap/
+recovered/
+.claude/
+.vscode/
+
+# Python
+backend/.venv/
+**/__pycache__/
+*.pyc
+backend/.pytest_cache/
+backend/tests/
+
+# C-DAC catalogue folder: redistribution licence unconfirmed, keep local only.
+# Nothing in the deployment needs it (the public site uses backend/data/demo_medicines.csv).
+backend/data/cdci/
+
+# Local database files and keys
+pgdata/
+pgsql/
+*.log
+superuser-password.txt
+*.db
+*.sqlite3
+*.pem
+*.key
+*.pfx

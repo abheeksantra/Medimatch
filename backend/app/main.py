@@ -1,4 +1,5 @@
 import logging
+import os
 import re
 from contextlib import asynccontextmanager
 from typing import Optional
@@ -8,12 +9,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from sqlalchemy import text
 from sqlalchemy.engine import Connection
-from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import InterfaceError, OperationalError, ProgrammingError
 
 from . import aliases as al
 from . import catalogue as cat
 from .catalogue_db import apply_schema, wait_for_database
-from .database import get_conn, get_engine
+from .database import get_conn, get_engine, is_serverless
 from .rx_matcher import match_prescription
 from .rx_parser import OcrLine
 from .schemas import (
@@ -36,15 +37,15 @@ MAX_PAGE = 10_000
 MAX_PAGE_SIZE = 100
 
 
-@asynccontextmanager
-async def lifespan(_app: FastAPI):
+def _startup_tasks() -> None:
+    """Local start-up: wait for PostgreSQL, create missing tables, build aliases if needed."""
     engine = get_engine()
     wait_for_database(engine, timeout_seconds=30)  # backend waits for DB readiness
     with engine.begin() as conn:
         apply_schema(conn)  # creates missing tables only; never drops data
         brand_count = cat.counts(conn)["brands"]
     if brand_count == 0:
-        log.warning("Catalogue is empty. Run backend\\scripts\\import-catalogue.ps1")
+        log.warning("Catalogue is empty. Import a dataset first (see README: 'Deployment' or backend/README.md).")
     else:
         with engine.begin() as conn:
             alias_count = conn.execute(text("SELECT count(*) FROM medicine_aliases")).scalar_one()
@@ -54,19 +55,32 @@ async def lifespan(_app: FastAPI):
                     log.info("Built medicine aliases from the catalogue")
                 except al.AliasSyncError as exc:
                     log.warning("Alias sync refused (search falls back to plain names): %s", exc)
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    # On Vercel every cold start would repeat this, and a slow or sleeping
+    # database would fail the whole function. The schema and aliases are set
+    # up once by `python -m app.demo_catalogue` instead (see README).
+    if not is_serverless():
+        _startup_tasks()
     yield
 
 
 app = FastAPI(
     title="MediMatch API",
     description=(
-        "FastAPI + PostgreSQL backend for the MediMatch C-DAC demo catalogue: medicine search, "
+        "FastAPI + PostgreSQL backend for the MediMatch medicine catalogue: medicine search, "
         "comparison groups and prescription text lookup. " + cat.DATA_NOTICE
     ),
     version="0.3.0",
     lifespan=lifespan,
 )
 
+# The deployed site calls /api on its own domain, so CORS is only needed for
+# local development servers, plus any extra origins listed (comma-separated)
+# in MEDIMATCH_CORS_ORIGINS.
+_extra_origins = [o.strip() for o in os.getenv("MEDIMATCH_CORS_ORIGINS", "").split(",") if o.strip()]
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
@@ -74,6 +88,7 @@ app.add_middleware(
         "http://127.0.0.1:5173",
         "http://localhost:4173",
         "http://127.0.0.1:4173",
+        *_extra_origins,
     ],
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
@@ -85,6 +100,20 @@ app.add_middleware(
 async def database_error_handler(_request: Request, exc: Exception):
     log.exception("Database error", exc_info=exc)
     return JSONResponse(status_code=503, content={"detail": "The medicine database is temporarily unavailable."})
+
+
+@app.exception_handler(ProgrammingError)
+async def schema_error_handler(_request: Request, exc: Exception):
+    # e.g. the tables were never created on a new database
+    log.exception("Database schema error", exc_info=exc)
+    return JSONResponse(status_code=503, content={"detail": "The medicine database is not set up yet."})
+
+
+@app.exception_handler(RuntimeError)
+async def config_error_handler(_request: Request, exc: Exception):
+    # e.g. DATABASE_URL is missing: log the reason, never send it to the browser
+    log.exception("Server configuration error", exc_info=exc)
+    return JSONResponse(status_code=503, content={"detail": "The MediMatch service is not configured correctly."})
 
 
 def _page_params(
@@ -105,6 +134,7 @@ def health(conn: Connection = Depends(get_conn)):
         "service": "MediMatch Backend API",
         "status": "ok",
         "database": "postgresql",
+        "dataset": cat.DATASET,
         "record_counts": cat.counts(conn),
         "data_notice": cat.DATA_NOTICE,
         "docs_url": "/docs",
@@ -230,7 +260,7 @@ def get_alternatives(
     others = [b for b in cat.group_brands(conn, group_id) if b["id"] != medicine_id] if group_id else []
     return AlternativesResponse(
         medicine=medicine,
-        rule=f"{cat.MATCH_LABEL}: brands that share the C-DAC Generic Identifier. " + cat.DATA_NOTICE,
+        rule=f"{cat.MATCH_LABEL}: {cat.GROUP_RULE}. " + cat.DATA_NOTICE,
         count=len(others),
         alternatives=[
             AlternativeOut(medicine=o, match_level="catalogue_match", match_label=cat.MATCH_LABEL, differences=[])

@@ -1,5 +1,6 @@
 import React from 'react';
 import { ShieldCheck, AlertCircle, ArrowUpRight } from 'lucide-react';
+import { DATASET_COPY } from '../lib/dataset';
 
 export default function Footer() {
   return (
@@ -69,8 +70,7 @@ export default function Footer() {
             <div className="col-span-2 sm:col-span-1">
               <h3 className="text-xs font-bold uppercase tracking-wider text-white">Sample Data</h3>
               <p className="mt-3 text-xs leading-relaxed text-navy-300">
-                College project demo. Uses a 1,200-brand sample of the C-DAC CDCI catalogue,
-                which contains no prices.
+                {DATASET_COPY.footerData}
               </p>
               <a
                 href="#search-medicines"
@@ -88,8 +88,8 @@ export default function Footer() {
           <AlertCircle className="h-4 w-4 shrink-0 text-teal-400" />
           <p>
             <strong className="text-white">Medical Disclaimer:</strong> MediMatch is an
-            informational tool using catalogue data. Brands that share a C-DAC generic formulation
-            record are not necessarily interchangeable, and OCR can misread prescriptions. It does not
+            informational tool using catalogue data. {DATASET_COPY.footerDisclaimerGroup} are not
+            necessarily interchangeable, and OCR can misread prescriptions. It does not
             provide medical advice. Always consult a qualified doctor or pharmacist before
             changing your prescribed medicine, brand or dose.
           </p>

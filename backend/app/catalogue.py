@@ -7,24 +7,46 @@ only from the fixed fragments below and every value is a bound parameter.
 from __future__ import annotations
 
 import math
+import os
 from typing import Any, Optional
 
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, RowMapping
 
-MATCH_LABEL = "Same C-DAC generic formulation record"
-DATA_NOTICE = (
-    "Catalogue data from the C-DAC CDCI flat files. Licence status is UNKNOWN in the source, so "
-    "no record is shown as regulator-approved. The source has no prices, MRP, pack sizes, stock or "
-    "pharmacy availability. Brands in a comparison group share a C-DAC Generic Identifier: that is "
-    "a data-linkage rule, not proof that the products are clinically interchangeable."
-)
+# Which dataset the database holds: "cdci" (local C-DAC sample, the default) or
+# "demo" (the small hand-compiled list used for the public deployment). Only
+# the wording of the notices changes; queries are identical.
+DATASET = os.getenv("MEDIMATCH_DATASET", "cdci").strip().lower()
+IS_DEMO_DATASET = DATASET == "demo"
+
+if IS_DEMO_DATASET:
+    MATCH_LABEL = "Same demo generic formulation record"
+    GROUP_RULE = "brands that share the same generic formulation in the demo list"
+    DATA_NOTICE = (
+        "Small hand-compiled demo list of common Indian brands, for a college project. It is not a "
+        "complete or official catalogue and is not C-DAC data. Licence status is UNKNOWN, there are no "
+        "prices, MRP, pack sizes, stock or availability, and details may be out of date. Brands in a "
+        "comparison group have the same listed composition and dosage form: that is a data-linkage rule, "
+        "not proof that the products are clinically interchangeable."
+    )
+    CLINICAL_TEXT_NOTICE = (
+        "The demo list has no clinical text. Nothing here is medical advice. Ask a doctor or pharmacist."
+    )
+else:
+    MATCH_LABEL = "Same C-DAC generic formulation record"
+    GROUP_RULE = "brands that share the C-DAC Generic Identifier"
+    DATA_NOTICE = (
+        "Catalogue data from the C-DAC CDCI flat files. Licence status is UNKNOWN in the source, so "
+        "no record is shown as regulator-approved. The source has no prices, MRP, pack sizes, stock or "
+        "pharmacy availability. Brands in a comparison group share a C-DAC Generic Identifier: that is "
+        "a data-linkage rule, not proof that the products are clinically interchangeable."
+    )
+    CLINICAL_TEXT_NOTICE = (
+        "Clinical text is source metadata from the C-DAC GenericMaster. It is not personalised "
+        "medical advice and may not reflect current guidance. Ask a doctor or pharmacist."
+    )
 CATEGORY_NOTICE = (
     "Categories are heuristic demo browsing labels, not official therapeutic classifications."
-)
-CLINICAL_TEXT_NOTICE = (
-    "Clinical text is source metadata from the C-DAC GenericMaster. It is not personalised "
-    "medical advice and may not reflect current guidance. Ask a doctor or pharmacist."
 )
 
 MAX_TERMS = 6

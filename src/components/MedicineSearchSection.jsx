@@ -25,15 +25,16 @@ import {
   getComparisonGroup,
 } from '../services/api';
 import { orNotAvailable, CATALOGUE_MATCH_LABEL } from '../lib/format';
+import { DATASET_COPY } from '../lib/dataset';
 
-const QUICK_SEARCH_CHIPS = ['Omniclav', 'Metformin', 'Atorvastatin', 'Pantoprazole', 'Cetirizine'];
+const QUICK_SEARCH_CHIPS = DATASET_COPY.quickSearches;
 const RESULTS_PAGE_SIZE = 10;
 
 function CatalogueBadge() {
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line-strong bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft">
       <Database className="h-3 w-3" />
-      C-DAC catalogue
+      {DATASET_COPY.badge}
     </span>
   );
 }
@@ -285,7 +286,7 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
       <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-warn-line bg-warn-soft/70 px-4 py-3 text-xs leading-relaxed text-warn">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-icon" />
         <span>
-          These brands are grouped because they share one <strong>C-DAC Generic Identifier</strong>{' '}
+          These brands are grouped because they have <strong>{DATASET_COPY.groupingRule}</strong>{' '}
           (a catalogue match). That is a data-linkage rule, <strong>not</strong> evidence that they
           are clinically interchangeable for every patient. Always consult your doctor or
           pharmacist before changing a medicine.
@@ -576,8 +577,7 @@ export default function MedicineSearchSection({ externalSearch }) {
             Search brands, generics and manufacturers
           </h2>
           <p className="mt-3 text-base text-muted">
-            Search 1,200 brand records from the C-DAC catalogue, then open a comparison group to see
-            the four brands linked to the same C-DAC generic formulation record.
+            {DATASET_COPY.searchIntro}
           </p>
         </div>
 
@@ -603,7 +603,7 @@ export default function MedicineSearchSection({ externalSearch }) {
                   setQuery(e.target.value);
                   setDropdownOpen(true);
                 }}
-                placeholder="Brand, generic, product or manufacturer (e.g., Omniclav, Metformin, Cipla)..."
+                placeholder={`Brand, generic, product or manufacturer (${DATASET_COPY.searchExamples})...`}
                 className="w-full bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-faint focus:outline-none sm:text-base"
                 aria-label="Search medicines by brand, generic, product or manufacturer"
               />
@@ -884,7 +884,7 @@ export default function MedicineSearchSection({ externalSearch }) {
               <p className="mt-3 font-display text-lg font-bold text-ink">Search for a medicine to get started</p>
               <p className="mt-1 text-sm text-muted">
                 Its generic formulation, manufacturer and source details will appear here, followed
-                by the comparison group of brands that share its C-DAC Generic Identifier.
+                by the comparison group of brands that {DATASET_COPY.groupingRuleShort}.
               </p>
             </div>
           )}

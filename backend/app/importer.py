@@ -40,7 +40,7 @@ from sqlalchemy.engine import Connection
 
 from .aliases import AliasSyncError, sync_aliases
 from .catalogue_db import apply_schema, wait_for_database
-from .database import get_engine
+from .database import database_host, get_engine, is_local_database
 from .manifest import CATALOGUE_NAME, GROUPS_NAME, MANIFEST_PATH, check_files, load_manifest
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data" / "cdci"
@@ -123,7 +123,8 @@ def _blank_to_none(value: str) -> str | None:
     return value or None
 
 
-def validate(catalogue: list[dict], groups: list[dict]) -> Validated:
+def validate(catalogue: list[dict], groups: list[dict], group_size: int | None = GROUP_SIZE) -> Validated:
+    """Check the rows. ``group_size=None`` allows 1-4 brands per group (the demo list)."""
     result = Validated(catalogue=[], groups=[])
 
     # ---- Row-level checks: rejected rows are reported, the import then aborts
@@ -195,8 +196,10 @@ def validate(catalogue: list[dict], groups: list[dict]) -> Validated:
         err.append(f"catalogue rows reference unknown comparison groups: {unresolved[:10]}")
     for gid, g in group_by_id.items():
         rows = members.get(gid, [])
-        if len(rows) != GROUP_SIZE:
-            err.append(f"{gid}: has {len(rows)} brand records, expected {GROUP_SIZE}")
+        if group_size is not None and len(rows) != group_size:
+            err.append(f"{gid}: has {len(rows)} brand records, expected {group_size}")
+        elif not 1 <= len(rows) <= GROUP_SIZE:
+            err.append(f"{gid}: has {len(rows)} brand records, expected 1 to {GROUP_SIZE}")
         if g["selected_brand_count"] and int(g["selected_brand_count"]) != len(rows):
             err.append(f"{gid}: selected_brand_count={g['selected_brand_count']} but {len(rows)} rows found")
         if sorted(r["comparison_position"] for r in rows) != [str(i) for i in range(1, len(rows) + 1)]:
@@ -424,6 +427,11 @@ def verify(conn: Connection) -> dict:
             """SELECT count(*) FROM comparison_groups g
                WHERE (SELECT count(*) FROM comparison_group_brands m WHERE m.group_id = g.group_id) <> 4"""
         ),
+        "groups_with_wrong_brand_count": q(
+            """SELECT count(*) FROM comparison_groups g
+               WHERE (SELECT count(*) FROM comparison_group_brands m WHERE m.group_id = g.group_id)
+                     <> g.selected_brand_count"""
+        ),
         "groups_with_mixed_generics": q(
             """SELECT count(*) FROM (SELECT m.group_id FROM comparison_group_brands m
                JOIN brands b ON b.brand_id = m.brand_id
@@ -441,6 +449,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--groups", type=Path, default=DEFAULT_GROUPS)
     parser.add_argument("--dry-run", action="store_true", help="Validate the files without writing to the database")
     parser.add_argument("--manifest", type=Path, default=MANIFEST_PATH, help="SHA-256 manifest to check the files against")
+    parser.add_argument(
+        "--allow-remote-database", action="store_true",
+        help="Import into a database that is not on this computer. The C-DAC files' redistribution "
+             "terms are unclear, so this is refused by default.",
+    )
     parser.add_argument(
         "--skip-manifest", action="store_true",
         help="Import files that are not in the manifest (e.g. a new dataset version). Recorded in the import log.",
@@ -506,6 +519,15 @@ def main(argv: list[str] | None = None) -> int:
     print("Validation passed.")
     if args.dry_run:
         return 0
+
+    if not is_local_database() and not args.allow_remote_database:
+        print(
+            f"REFUSED: the database host {database_host()!r} is not on this computer. The C-DAC catalogue's "
+            "redistribution licence is unconfirmed, so it is only imported into a local database. "
+            "For a public deployment use the demo list: python -m app.demo_catalogue import",
+            file=sys.stderr,
+        )
+        return 3
 
     engine = get_engine()
     wait_for_database(engine)

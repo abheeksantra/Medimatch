@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   Pill,
 } from 'lucide-react';
+import { DATASET_COPY } from '../lib/dataset';
 
 export default function HeroSection({ onHeroSearch, onGoToUpload }) {
   const [quickQuery, setQuickQuery] = useState('');
@@ -68,7 +69,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                   type="text"
                   value={quickQuery}
                   onChange={(e) => setQuickQuery(e.target.value)}
-                  placeholder="Search brand, generic or manufacturer (e.g., Omniclav, Metformin, Cipla)..."
+                  placeholder={`Search brand, generic or manufacturer (${DATASET_COPY.searchExamples})...`}
                   className="w-full bg-transparent px-3 py-2.5 text-sm text-ink placeholder:text-faint focus:outline-none sm:text-base"
                   aria-label="Quick search medicine or active ingredient"
                 />
