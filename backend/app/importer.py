@@ -265,6 +265,12 @@ def _upsert(conn: Connection, table: str, key: str, columns: list[str]) -> dict:
     return {"in_file": staged, "inserted": inserted, "updated": updated, "unchanged": staged - inserted - updated}
 
 
+def _json_value(value):
+    if isinstance(value, (dt.date, dt.datetime)):
+        return value.isoformat()
+    raise TypeError(f"cannot stage {type(value).__name__}")
+
+
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -343,12 +349,17 @@ def write(conn: Connection, data: Validated, catalogue_path: Path, groups_path: 
     ]
 
     def stage(table: str, rows: list[dict]) -> None:
+        # One statement per table (rows sent as a JSON array) instead of one
+        # round trip per row: matters for remote databases such as Neon.
         if not rows:
             return
-        cols = list(rows[0])
+        cols = ", ".join(rows[0])
         conn.execute(
-            text(f"INSERT INTO stage_{table} ({', '.join(cols)}) VALUES ({', '.join(':' + c for c in cols)})"),
-            rows,
+            text(
+                f"INSERT INTO stage_{table} ({cols}) SELECT {cols} "
+                f"FROM jsonb_populate_recordset(NULL::stage_{table}, CAST(:rows AS jsonb))"
+            ),
+            {"rows": json.dumps(rows, default=_json_value)},
         )
 
     stage("suppliers", suppliers)

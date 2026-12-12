@@ -30,15 +30,15 @@ user must confirm each suggestion.
 
 ## Data
 
-The **public deployment** uses only the small demo list (see "Deployment" below). Locally,
-the catalogue is stored permanently in **PostgreSQL**, which is the source of truth. It is
+The public deployment serves the same C-DAC catalogue from Neon (see "Deployment" below).
+Locally, the catalogue is stored permanently in **PostgreSQL**, which is the source of truth. It is
 imported from C-DAC CDCI flat-file extracts (1,200 brands, 300 generics, 977 products,
 80 suppliers, 300 comparison groups). The source CSVs are **not in git** because their
 redistribution terms are unclear. See `backend/data/cdci/README.md` for how to provide them. Licence status is `UNKNOWN` in the
 source. There are no prices, MRP, pack sizes or availability. Category labels are
 heuristic. The selection report (`README_SELECTION_REPORT.md`) is supplied with the data files.
 
-The 36-record demo CSV (`backend/data/demo_medicines.csv`) is not loaded locally; it is the dataset of the public deployment.
+The 36-record Phase 1 demo CSV (`backend/data/demo_medicines.csv`) is not loaded by default; see "Demo dataset (optional)".
 
 ## Running the demo (Windows)
 
@@ -80,75 +80,72 @@ The public site runs on **Vercel** (React frontend + FastAPI as a Python functio
 **Neon** PostgreSQL database. Everything is served from one domain: the browser calls
 `/api/...` on the same site, so there is no CORS setup and no API URL to configure.
 
-> **Public data: demo list only.** The C-DAC CDCI catalogue is **not** deployed, because its
-> redistribution licence is unconfirmed. The public site uses the 36-brand demo list in
-> `backend/data/demo_medicines.csv`, which the project team compiled by hand for Phase 1.
-> Safeguards: `.vercelignore` never uploads `backend/data/cdci/*.csv`, the C-DAC importer
-> refuses to write to any non-local database, and the demo importer refuses a database that
-> already holds C-DAC rows. Do not change these until the licence is confirmed in writing.
+> **Public data: the C-DAC catalogue sample.** The live site serves the 1,200-brand C-DAC CDCI
+> sample (300 comparison groups) from Neon. Its redistribution licence is still **unconfirmed**
+> (licence status `UNKNOWN` in the source); the project owner decided on 2026-12-12 to publish
+> it anyway. The raw CSVs are still not committed to git or uploaded to Vercel: they are only
+> read on your PC by the importer, which writes the rows into Neon.
 
 ### How it is wired
 
 | File | Purpose |
 |---|---|
-| `vercel.json` | Vite build (`npm run build:demo` → `dist/`), the Python function, and the rewrite `/api/(.*)` → `/api/index` |
+| `vercel.json` | Vite build (`npm run build` → `dist/`), the Python function, and the rewrite `/api/(.*)` → `/api/index` |
 | `api/index.py` | Vercel Python entry point. Imports the FastAPI app from `backend/app/main.py` unchanged |
 | `requirements.txt` (root) | Python packages for the function. Keep in step with `backend/requirements.txt` |
-| `.vercelignore` | Keeps `.env` files, C-DAC CSVs, virtualenvs and local database files out of uploads |
-| `.env.demo` | Not secret. Build mode `demo`: the site's wording describes the demo list, not C-DAC |
-| `backend/app/demo_catalogue.py` | Creates the tables and imports the demo list into any PostgreSQL database |
+| `.vercelignore` | Keeps `.env` files, the raw C-DAC CSVs, virtualenvs and local database files out of uploads |
+| `backend/app/importer.py` | The existing C-DAC importer: validates against the SHA-256 manifest, then upserts in one transaction |
 
 On Vercel the API reads one environment variable, **`DATABASE_URL`**. A Neon URL such as
 `postgresql://user:pass@ep-xxx-pooler.region.aws.neon.tech/neondb?sslmode=require` works as
-is: the backend switches it to the pg8000 driver and uses certificate-verified TLS. On Vercel
-the backend does not create tables at start-up (that would slow every cold start); you do it
-once with the import step below.
+is: the backend switches it to the pg8000 driver and uses certificate-verified TLS. Use the
+**pooled** string (host contains `-pooler`) on Vercel. On Vercel the backend does not create
+tables at start-up (that would slow every cold start); the importer does it once.
 
 What the deployed site does with prescriptions: images are read by Tesseract.js **in the
 visitor's browser** and never uploaded. Only the (editable) text lines are sent to
 `/api/prescription/match`, which does not store or log them. Tesseract downloads its engine
 and English data from a public CDN on the first scan.
 
-### Step 1: Create the Neon database (manual)
+### Step 1: Neon database
 
-1. Sign in at <https://neon.tech> (or add **Neon** from the Vercel Marketplace: Vercel →
-   your project → **Storage** → **Create Database** → Neon. That also sets `DATABASE_URL`
-   on the project for you).
-2. Create a project, PostgreSQL 15 or newer (the default is fine). Pick the region closest
-   to your Vercel function region (Vercel's default is Washington, D.C., `iad1` → Neon
-   `US East (N. Virginia)`).
-3. Copy the **pooled** connection string (host contains `-pooler`). Keep it private: it
-   contains the password. Never commit it or paste it into a file in this repository.
+Use a Neon project with PostgreSQL 15 or newer (needs `pg_trgm`, which Neon provides). Before
+importing into production, create a **development branch** from the production branch in the
+Neon console (Branches → New branch) and import there first. Copy each branch's pooled
+connection string. Keep it private: it contains the password. Never commit it or paste it
+into a file in this repository.
 
-### Step 2: Load the demo data into Neon (manual, from your PC, once)
+The Vercel function runs in the same region as the database: this project's Neon database is
+in AWS Singapore, so `vercel.json` sets `"regions": ["sin1"]`.
 
-In PowerShell, from the project folder (the backend virtual environment must exist; see
-`backend/README.md`):
+### Step 2: Import the C-DAC catalogue into Neon (from your PC)
+
+The source CSVs must be in `backend/data/cdci/` (see `backend/data/cdci/README.md`). The
+importer refuses any non-local database unless `--allow-remote-database` is given.
 
 ```powershell
 cd backend
-$env:DATABASE_URL = Read-Host "Paste the Neon connection string"
-.\.venv\Scripts\python.exe -m app.demo_catalogue import --dry-run
-.\.venv\Scripts\python.exe -m app.demo_catalogue import
-.\.venv\Scripts\python.exe -m app.demo_catalogue status
+$env:DATABASE_URL = Read-Host "Paste the Neon pooled connection string"
+.\.venv\Scripts\python.exe -m app.importer --dry-run
+.\.venv\Scripts\python.exe -m app.importer --allow-remote-database
+.\scripts\verify-db.ps1
 Remove-Item Env:DATABASE_URL
 cd ..
 ```
 
-The import creates every table (the schema needs the `pg_trgm` extension, which Neon
-provides), loads 36 brands in 17 comparison groups in one transaction, and builds the
-search aliases. Running it again changes nothing. `status` should show 36 brands, all from
-the "MediMatch demo list" source, and `groups_with_wrong_brand_count: 0`.
+The import checks the files against `data/cdci/manifest.json`, validates every row, writes
+everything in one transaction and rebuilds the search aliases. Re-running it with the same
+files changes nothing. `verify-db.ps1` must report **13/13 checks passed** (1,200 brands,
+300 groups of exactly 4 brands, no orphans, latest import matches the manifest). The backend
+tests can run against the same database: `.\.venv\Scripts\python.exe -m pytest -q`.
 
-### Step 3: Create the Vercel project (manual)
+### Step 3: Vercel project
 
 1. Sign in at <https://vercel.com> with GitHub and click **Add New… → Project**.
 2. Import the `abheeksantra/Medimatch` repository. Leave **Root Directory** as `./`.
-   The framework, build command and output folder come from `vercel.json` (Vite,
-   `npm run build:demo`, `dist`).
-3. Under **Environment Variables** add `DATABASE_URL` = the Neon pooled connection string,
-   for **Production** and **Preview** (skip if the Neon Marketplace integration already
-   added it).
+   The framework, build command and output folder come from `vercel.json`.
+3. Under **Environment Variables** add `DATABASE_URL` = the Neon **production** pooled
+   connection string, for **Production** (and **Preview** if you want previews to work).
 4. Click **Deploy**. Later pushes to `main` redeploy automatically.
 
 Optional variables: `MEDIMATCH_CORS_ORIGINS` (comma-separated extra origins, only needed if
@@ -156,20 +153,18 @@ another site calls the API).
 
 ### Step 4: Check the live site
 
-Replace `<site>` with your deployment URL, e.g. `https://medimatch.vercel.app`:
+Replace `<site>` with your deployment URL:
 
 ```powershell
 Invoke-RestMethod https://<site>/api/health
-Invoke-RestMethod "https://<site>/api/medicines?q=dolo"
-Invoke-RestMethod https://<site>/api/medicine-comparison-groups/DEMO-CG10
+Invoke-RestMethod "https://<site>/api/medicines?q=metformin"
+Invoke-RestMethod https://<site>/api/medicine-comparison-groups/CG001
 ```
 
-`/api/health` should report `"dataset": "demo"` and 36 brands. Then open the site and try:
-
-- **Search**: type `Amlodipine`, open a result, and check its comparison group lists 4 brands.
-- **Prescription OCR**: click **Try a sample prescription**, wait for the text, then
-  **Find medicines in dataset**. All 3 lines (Dolo 650, Telma 40, Glycomet 500) should show
-  an exact catalogue match.
+`/api/health` should report `"dataset": "cdci"`, 1,200 brands and 300 comparison groups.
+Then open the site and try a search, open a comparison group (4 brands), and click
+**Try a sample prescription** → **Find medicines in dataset**: all 3 lines should show exact
+catalogue matches.
 
 If the API answers `503`: "temporarily unavailable" means it cannot reach Neon (check
 `DATABASE_URL`, or wait a few seconds for a sleeping Neon database); "not set up yet" means
@@ -178,17 +173,20 @@ missing. The details are in Vercel → project → **Logs**.
 
 ### Test the production setup locally
 
-This runs the same entry point and build as Vercel, against a local database:
+This runs the same entry point and build as Vercel, against your local C-DAC database:
 
 ```powershell
-npm run build:demo
+npm run build
 $env:VERCEL = "1"; backend\.venv\Scripts\python.exe -m uvicorn api.index:app --port 8000 --http h11
 # second terminal:
 npx vite preview          # http://localhost:4173, /api is proxied to port 8000
 ```
 
-Point it at an empty local database loaded with `python -m app.demo_catalogue import`
-(never the C-DAC one: the demo importer refuses to mix them).
+### Demo dataset (optional)
+
+`python -m app.demo_catalogue import` loads the 36-brand Phase 1 list into an **empty**
+database instead (build with `npm run build:demo` and set `MEDIMATCH_DATASET=demo` on Vercel).
+It refuses a database that already holds C-DAC rows, so the two are never mixed.
 
 ## Next steps (planned)
 

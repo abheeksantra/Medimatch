@@ -18,8 +18,8 @@ backend/.venv/
 backend/.pytest_cache/
 backend/tests/
 
-# C-DAC catalogue folder: redistribution licence unconfirmed, keep local only.
-# Nothing in the deployment needs it (the public site uses backend/data/demo_medicines.csv).
+# C-DAC source CSVs: not needed at runtime (the catalogue is served from Neon),
+# so the raw files are never uploaded.
 backend/data/cdci/
 
 # Local database files and keys

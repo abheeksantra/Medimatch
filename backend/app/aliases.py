@@ -23,6 +23,7 @@ CLI::
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import unicodedata
@@ -102,21 +103,49 @@ def _ingredient_id(conn: Connection, canonical: str, in_catalogue: bool) -> int:
     ).scalar_one()
 
 
-def _upsert_alias(conn: Connection, *, alias: str, alias_type: str, ingredient_id=None, product_id=None,
-                  source: str, status: str, reference: Optional[str] = None, notes: Optional[str] = None) -> None:
+def _ingredient_ids(conn: Connection, canonicals: list[str], in_catalogue: bool) -> dict[str, int]:
+    """Batch form of _ingredient_id: one statement for many ingredients."""
+    if not canonicals:
+        return {}
+    rows = [{"c": c, "d": display_name(c), "o": n} for n, c in enumerate(canonicals)]
+    result = conn.execute(
+        text(
+            """INSERT INTO ingredients (canonical_name, display_name, in_catalogue)
+               SELECT x.c, x.d, :inc FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(c text, d text, o int)
+               ORDER BY x.o
+               ON CONFLICT (canonical_name) DO UPDATE
+                 SET in_catalogue = ingredients.in_catalogue OR EXCLUDED.in_catalogue, updated_at = now()
+               RETURNING canonical_name, ingredient_id"""
+        ),
+        {"rows": json.dumps(rows), "inc": in_catalogue},
+    )
+    return {name: iid for name, iid in result}
+
+
+def _upsert_aliases(conn: Connection, rows: list[dict]) -> None:
+    """Upsert many aliases with one statement; when two rows share a key the later one wins."""
+    unique: dict[tuple, dict] = {}
+    for r in rows:
+        r = {"alias": r["alias"], "norm": normalize_alias(r["alias"]), "type": r["alias_type"],
+             "ing": r.get("ingredient_id"), "prod": r.get("product_id"), "source": r["source"],
+             "ref": r.get("reference"), "status": r["status"], "notes": r.get("notes")}
+        unique[(r["norm"], r["type"], r["ing"], r["prod"])] = r
+    if not unique:
+        return
     conn.execute(
         text(
             """INSERT INTO medicine_aliases
                  (alias, alias_normalized, alias_type, ingredient_id, product_id, source,
                   source_reference, review_status, notes)
-               VALUES (:alias, :norm, :type, :ing, :prod, :source, :ref, :status, :notes)
+               SELECT x.alias, x.norm, x.type, x.ing, x.prod, x.source, x.ref, x.status, x.notes
+               FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(alias text, norm text, type text, ing bigint,
+                    prod text, source text, ref text, status text, notes text)
                ON CONFLICT ON CONSTRAINT medicine_aliases_unique DO UPDATE
                  SET alias = EXCLUDED.alias, source = EXCLUDED.source,
                      source_reference = EXCLUDED.source_reference, review_status = EXCLUDED.review_status,
                      notes = EXCLUDED.notes, updated_at = now()"""
         ),
-        {"alias": alias, "norm": normalize_alias(alias), "type": alias_type, "ing": ingredient_id,
-         "prod": product_id, "source": source, "ref": reference, "status": status, "notes": notes},
+        {"rows": json.dumps(list(unique.values()))},
     )
 
 
@@ -269,14 +298,16 @@ def sync_aliases(conn: Connection, curated_rows: Optional[list[dict]] = None,
     if problems:
         raise AliasSyncError("Curated alias list is invalid:\n  " + "\n  ".join(problems))
 
-    ids = {name: _ingredient_id(conn, name, True) for name in sorted(catalogue_names)}
+    ids = _ingredient_ids(conn, sorted(catalogue_names), True)
     conn.execute(
         text("UPDATE ingredients SET in_catalogue = FALSE, updated_at = now() WHERE NOT (canonical_name = ANY(:names))"),
         {"names": sorted(catalogue_names)},
     )
 
-    # Composition and formulation of every generic (derived; rebuilt in full)
+    # Composition and formulation of every generic (derived; rebuilt in full).
+    # Rows are collected first and written with one statement per table.
     conn.execute(text("DELETE FROM generic_ingredients"))
+    composition, formulations = [], []
     for f in parsed:
         used = set()
         for pos, comp in enumerate(f.components, start=1):
@@ -285,34 +316,47 @@ def sync_aliases(conn: Connection, curated_rows: Optional[list[dict]] = None,
             used.add(comp.canonical)
             s = comp.strength
             number = re.match(r"\s*([\d.]+)", s.display).group(1) if s else None
-            conn.execute(
-                text(
-                    """INSERT INTO generic_ingredients
-                         (generic_id, position, ingredient_id, written_name, salt, strength_key, strength_number, strength_display)
-                       VALUES (:g, :p, :i, :w, :salt, :key, :num, :disp)"""
-                ),
+            composition.append(
                 {"g": f.generic_id, "p": pos, "i": ids[comp.canonical], "w": comp.written, "salt": comp.salt,
-                 "key": s.canonical() if s else None, "num": Decimal(number) if number else None,
-                 "disp": s.display if s else None},
+                 "key": s.canonical() if s else None, "num": str(Decimal(number)) if number else None,
+                 "disp": s.display if s else None}
             )
+        formulations.append({"g": f.generic_id, "form": f.form, "route": f.route, "rel": f.release,
+                             "n": len(f.components)})
+    if composition:
+        conn.execute(
+            text(
+                """INSERT INTO generic_ingredients
+                     (generic_id, position, ingredient_id, written_name, salt, strength_key, strength_number, strength_display)
+                   SELECT x.g, x.p, x.i, x.w, x.salt, x.key, x.num, x.disp
+                   FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(g text, p smallint, i bigint, w text, salt text,
+                        key text, num numeric, disp text)"""
+            ),
+            {"rows": json.dumps(composition)},
+        )
+    if formulations:
         conn.execute(
             text(
                 """INSERT INTO generic_formulations (generic_id, form_class, route_class, release_class, ingredient_count)
-                   VALUES (:g, :form, :route, :rel, :n)
+                   SELECT x.g, x.form, x.route, x.rel, x.n
+                   FROM jsonb_to_recordset(CAST(:rows AS jsonb)) AS x(g text, form text, route text, rel text, n smallint)
                    ON CONFLICT (generic_id) DO UPDATE SET form_class = EXCLUDED.form_class,
                      route_class = EXCLUDED.route_class, release_class = EXCLUDED.release_class,
                      ingredient_count = EXCLUDED.ingredient_count, updated_at = now()"""
             ),
-            {"g": f.generic_id, "form": f.form, "route": f.route, "rel": f.release, "n": len(f.components)},
+            {"rows": json.dumps(formulations)},
         )
 
     # Catalogue aliases: ingredient names and C-DAC product (brand) names
-    for name, iid in ids.items():
-        _upsert_alias(conn, alias=display_name(name), alias_type="generic_name", ingredient_id=iid,
-                      source="cdci", status="approved", notes="Ingredient name from the C-DAC generic name")
-    for pid, name in products:
-        _upsert_alias(conn, alias=name, alias_type="brand_name", product_id=pid, source="cdci", status="approved",
-                      notes="C-DAC product name")
+    _upsert_aliases(conn, [
+        {"alias": display_name(name), "alias_type": "generic_name", "ingredient_id": iid, "source": "cdci",
+         "status": "approved", "notes": "Ingredient name from the C-DAC generic name"}
+        for name, iid in ids.items()
+    ] + [
+        {"alias": name, "alias_type": "brand_name", "product_id": pid, "source": "cdci", "status": "approved",
+         "notes": "C-DAC product name"}
+        for pid, name in products
+    ])
     # Catalogue aliases that no longer match the catalogue stay on record, unused
     current = [f"i{iid}|{normalize_alias(display_name(n))}" for n, iid in ids.items()]
     current += [f"p{pid}|{normalize_alias(name)}" for pid, name in products]
@@ -327,14 +371,15 @@ def sync_aliases(conn: Connection, curated_rows: Optional[list[dict]] = None,
     )
 
     # Curated aliases keep their reviewed status
-    curated_keys = []
+    curated_keys, curated = [], []
     for row in curated_rows:
         for target in (t.strip().lower() for t in row["ingredients"].split("+") if t.strip()):
             iid = ids.get(target) or _ingredient_id(conn, target, False)
-            _upsert_alias(conn, alias=row["alias"], alias_type=row["alias_type"], ingredient_id=iid,
-                          source="curated", status=row["review_status"],
-                          reference=row["source_reference"], notes=row.get("notes") or None)
+            curated.append({"alias": row["alias"], "alias_type": row["alias_type"], "ingredient_id": iid,
+                            "source": "curated", "status": row["review_status"],
+                            "reference": row["source_reference"], "notes": row.get("notes") or None})
             curated_keys.append(f"{normalize_alias(row['alias'])}|{row['alias_type']}|{iid}")
+    _upsert_aliases(conn, curated)
     # Rows removed from the curated list stay on record but are no longer used
     conn.execute(
         text(

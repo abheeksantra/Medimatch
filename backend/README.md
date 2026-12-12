@@ -18,7 +18,7 @@ backend/
 │   ├── catalogue.py     # Parameterised read queries (search, detail, groups)
 │   ├── catalogue_db.py  # Applies db/schema.sql, waits for DB readiness
 │   ├── database.py      # PostgreSQL engine from environment variables (pg8000 driver; Neon URLs accepted)
-│   ├── demo_catalogue.py # Imports the 36-brand demo list (used for the public Vercel deployment)
+│   ├── demo_catalogue.py # Optional: imports the 36-brand Phase 1 demo list into an empty database
 │   ├── importer.py      # Validating, transactional, idempotent CSV import
 │   ├── manifest.py      # SHA-256 manifest: create / check the source files
 │   ├── main.py          # API routes, startup, CORS, error handling
@@ -29,7 +29,7 @@ backend/
 │   └── verify_db.py     # Read-only database verification report
 ├── data/aliases/        # Curated alias CSVs (committed)
 ├── data/cdci/           # Source CSVs (local only, git-ignored) + README + manifest.json (committed)
-├── data/demo_medicines.csv  # Phase 1 demo list: loaded only by app.demo_catalogue (public deployment)
+├── data/demo_medicines.csv  # Phase 1 demo list: loaded only by app.demo_catalogue (optional)
 ├── db/schema.sql        # Tables, keys, constraints, indexes (idempotent)
 ├── scripts/db.ps1       # init | start | stop | status | psql
 ├── scripts/import-catalogue.ps1
@@ -84,8 +84,8 @@ the manifest with `.\.venv\Scripts\python.exe -m app.manifest create`.
 
 The C-DAC importer only writes to a database on this computer (`localhost`/`127.0.0.1`).
 The files' redistribution licence is unconfirmed, so a remote database (such as Neon) is
-refused unless `--allow-remote-database` is passed. For the public deployment use
-`python -m app.demo_catalogue import` instead (see "Deployment" in the main README).
+refused unless `--allow-remote-database` is passed, which is how the public Neon database
+is loaded (see "Deployment" in the main README).
 
 ## Verifying the database
 
