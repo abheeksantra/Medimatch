@@ -8,6 +8,7 @@ export const DATASET_COPY = IS_DEMO_DATASET
   ? {
       badge: 'Demo catalogue',
       matchLabel: 'Same demo generic formulation record',
+      groupingVerb: 'have',
       groupingRule: 'the same listed composition and dosage form in the demo list',
       groupingRuleShort: 'share the same listed composition and dosage form',
       searchIntro:
@@ -28,7 +29,8 @@ export const DATASET_COPY = IS_DEMO_DATASET
   : {
       badge: 'C-DAC catalogue',
       matchLabel: 'Same C-DAC generic formulation record',
-      groupingRule: 'one C-DAC Generic Identifier',
+      groupingVerb: 'share',
+      groupingRule: 'the same C-DAC Generic Identifier',
       groupingRuleShort: 'share its C-DAC Generic Identifier',
       searchIntro:
         'Search 1,200 brand records from the C-DAC catalogue, then open a comparison group to see the four brands linked to the same C-DAC generic formulation record.',

@@ -286,7 +286,7 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
       <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-warn-line bg-warn-soft/70 px-4 py-3 text-xs leading-relaxed text-warn">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-icon" />
         <span>
-          These brands are grouped because they have <strong>{DATASET_COPY.groupingRule}</strong>{' '}
+          These brands are grouped because they {DATASET_COPY.groupingVerb} <strong>{DATASET_COPY.groupingRule}</strong>{' '}
           (a catalogue match). That is a data-linkage rule, <strong>not</strong> evidence that they
           are clinically interchangeable for every patient. Always consult your doctor or
           pharmacist before changing a medicine.
