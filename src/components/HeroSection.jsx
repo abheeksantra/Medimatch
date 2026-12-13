@@ -17,7 +17,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onHeroSearch(quickQuery.trim() || 'Dolo 650');
+    onHeroSearch(quickQuery.trim());
   };
 
   return (
@@ -96,7 +96,8 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
 
               <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted">
                 <span className="font-medium text-faint">Popular:</span>
-                {['Dolo 650', 'Augmentin 625', 'Pan 40'].map((term) => (
+                {/* Generic ingredients in the C-DAC catalogue (Paracetamol resolves to Acetaminophen via the approved synonym) */}
+                {['Paracetamol', 'Telmisartan', 'Pantoprazole'].map((term) => (
                   <button
                     key={term}
                     type="button"
