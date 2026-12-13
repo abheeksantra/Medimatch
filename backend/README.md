@@ -1,6 +1,6 @@
 # MediMatch FastAPI Backend
 
-FastAPI + PostgreSQL backend for the MediMatch C-DAC demo catalogue: medicine search,
+FastAPI + PostgreSQL backend for the MediMatch C-DAC catalogue: medicine search,
 comparison groups and prescription text lookup.
 
 > **Data notice:** The catalogue is a 1,200-brand sample of the C-DAC CDCI flat files.
@@ -18,7 +18,6 @@ backend/
 │   ├── catalogue.py     # Parameterised read queries (search, detail, groups)
 │   ├── catalogue_db.py  # Applies db/schema.sql, waits for DB readiness
 │   ├── database.py      # PostgreSQL engine from environment variables (pg8000 driver; Neon URLs accepted)
-│   ├── demo_catalogue.py # Optional: imports the 36-brand Phase 1 demo list into an empty database
 │   ├── importer.py      # Validating, transactional, idempotent CSV import
 │   ├── manifest.py      # SHA-256 manifest: create / check the source files
 │   ├── main.py          # API routes, startup, CORS, error handling
@@ -29,7 +28,6 @@ backend/
 │   └── verify_db.py     # Read-only database verification report
 ├── data/aliases/        # Curated alias CSVs (committed)
 ├── data/cdci/           # Source CSVs (local only, git-ignored) + README + manifest.json (committed)
-├── data/demo_medicines.csv  # Phase 1 demo list: loaded only by app.demo_catalogue (optional)
 ├── db/schema.sql        # Tables, keys, constraints, indexes (idempotent)
 ├── scripts/db.ps1       # init | start | stop | status | psql
 ├── scripts/import-catalogue.ps1
@@ -131,7 +129,7 @@ with `--http h11`. If you recreate the virtual environment and see
 | `products` | `product_id` TEXT | product name. A product can span several generics/strengths, so it has no generic or supplier link |
 | `generics` | `generic_id` TEXT | formulation, substance/route/dose-form IDs, source clinical text |
 | `brands` | `brand_id` TEXT | FKs to product, supplier, generic; licence fields; source date |
-| `comparison_groups` | `group_id` TEXT | one per generic (`UNIQUE`), demo category, selection metadata |
+| `comparison_groups` | `group_id` TEXT | one per generic (`UNIQUE`), browsing category (`demo_category`), selection metadata |
 | `comparison_group_brands` | (`group_id`, `brand_id`) | position 1-4; composite FKs guarantee the brand's generic equals the group's; a deferred trigger enforces the group size at commit |
 | `dataset_imports` | serial | audit log: file hashes and per-table insert/update/unchanged counts |
 

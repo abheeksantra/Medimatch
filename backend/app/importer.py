@@ -1,4 +1,4 @@
-"""Import the C-DAC demo catalogue into PostgreSQL.
+"""Import the C-DAC CDCI catalogue sample into PostgreSQL.
 
 Usage (from the backend folder):
 
@@ -123,8 +123,8 @@ def _blank_to_none(value: str) -> str | None:
     return value or None
 
 
-def validate(catalogue: list[dict], groups: list[dict], group_size: int | None = GROUP_SIZE) -> Validated:
-    """Check the rows. ``group_size=None`` allows 1-4 brands per group (the demo list)."""
+def validate(catalogue: list[dict], groups: list[dict]) -> Validated:
+    """Check the rows: every group must have exactly GROUP_SIZE brand records."""
     result = Validated(catalogue=[], groups=[])
 
     # ---- Row-level checks: rejected rows are reported, the import then aborts
@@ -196,8 +196,8 @@ def validate(catalogue: list[dict], groups: list[dict], group_size: int | None =
         err.append(f"catalogue rows reference unknown comparison groups: {unresolved[:10]}")
     for gid, g in group_by_id.items():
         rows = members.get(gid, [])
-        if group_size is not None and len(rows) != group_size:
-            err.append(f"{gid}: has {len(rows)} brand records, expected {group_size}")
+        if len(rows) != GROUP_SIZE:
+            err.append(f"{gid}: has {len(rows)} brand records, expected {GROUP_SIZE}")
         elif not 1 <= len(rows) <= GROUP_SIZE:
             err.append(f"{gid}: has {len(rows)} brand records, expected 1 to {GROUP_SIZE}")
         if g["selected_brand_count"] and int(g["selected_brand_count"]) != len(rows):
@@ -455,7 +455,7 @@ def verify(conn: Connection) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Import the C-DAC demo catalogue into PostgreSQL.")
+    parser = argparse.ArgumentParser(description="Import the C-DAC CDCI catalogue sample into PostgreSQL.")
     parser.add_argument("--catalogue", type=Path, default=DEFAULT_CATALOGUE)
     parser.add_argument("--groups", type=Path, default=DEFAULT_GROUPS)
     parser.add_argument("--dry-run", action="store_true", help="Validate the files without writing to the database")
@@ -534,8 +534,8 @@ def main(argv: list[str] | None = None) -> int:
     if not is_local_database() and not args.allow_remote_database:
         print(
             f"REFUSED: the database host {database_host()!r} is not on this computer. The C-DAC catalogue's "
-            "redistribution licence is unconfirmed, so it is only imported into a local database. "
-            "For a public deployment use the demo list: python -m app.demo_catalogue import",
+            "redistribution licence is unconfirmed, so importing it into a remote database needs an explicit "
+            "--allow-remote-database (see README: Deployment).",
             file=sys.stderr,
         )
         return 3

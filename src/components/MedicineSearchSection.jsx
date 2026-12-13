@@ -142,11 +142,11 @@ function CategoryBadge({ category }) {
   if (!category) return null;
   return (
     <span
-      title="Heuristic demo browsing label, not an official therapeutic classification"
+      title="Heuristic browsing label, not an official therapeutic classification"
       className="inline-flex items-center gap-1 whitespace-nowrap rounded-full border border-line bg-card px-2.5 py-0.5 text-[11px] font-medium text-muted"
     >
       <Tag className="h-3 w-3" />
-      {category} <span className="text-faint">(demo label)</span>
+      {category} <span className="text-faint">(browsing label)</span>
     </span>
   );
 }
@@ -286,7 +286,7 @@ function ComparisonGroupPanel({ group, activeId, onOpenMedicine }) {
       <div className="mt-5 flex items-start gap-2.5 rounded-2xl border border-warn-line bg-warn-soft/70 px-4 py-3 text-xs leading-relaxed text-warn">
         <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-icon" />
         <span>
-          These brands are grouped because they {DATASET_COPY.groupingVerb} <strong>{DATASET_COPY.groupingRule}</strong>{' '}
+          These brands are grouped because they share <strong>{DATASET_COPY.groupingRule}</strong>{' '}
           (a catalogue match). That is a data-linkage rule, <strong>not</strong> evidence that they
           are clinically interchangeable for every patient. Always consult your doctor or
           pharmacist before changing a medicine.
@@ -627,8 +627,8 @@ export default function MedicineSearchSection({ externalSearch }) {
             <select
               value={category}
               onChange={(e) => handleCategoryChange(e.target.value)}
-              aria-label="Filter by category (heuristic demo label)"
-              title="Categories are heuristic demo labels, not official therapeutic classifications"
+              aria-label="Filter by category (heuristic browsing label)"
+              title="Categories are heuristic browsing labels, not official therapeutic classifications"
               className="rounded-2xl border border-line-strong bg-card px-3 py-3 text-sm font-medium text-ink-soft shadow-elevated focus:border-accent focus:outline-none sm:w-56"
             >
               <option value="">All categories</option>

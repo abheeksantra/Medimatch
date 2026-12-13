@@ -96,7 +96,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-navy-400 sm:flex-row">
-          <p>© {new Date().getFullYear()} MediMatch · College project demo</p>
+          <p>© {new Date().getFullYear()} MediMatch · College project</p>
           <p>OCR by Tesseract.js · Runs in your browser</p>
         </div>
       </div>

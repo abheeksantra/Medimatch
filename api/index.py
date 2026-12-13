@@ -16,9 +16,6 @@ from pathlib import Path
 BACKEND_DIR = Path(__file__).resolve().parent.parent / "backend"
 sys.path.insert(0, str(BACKEND_DIR))
 
-# Wording of the data notices: the deployed database holds the C-DAC catalogue.
-# (Set MEDIMATCH_DATASET=demo on Vercel only if Neon holds the demo list instead.)
-os.environ.setdefault("MEDIMATCH_DATASET", "cdci")
 os.environ.setdefault("MEDIMATCH_SERVERLESS", "1")
 
 from app.main import app  # noqa: E402  (path must be set first)

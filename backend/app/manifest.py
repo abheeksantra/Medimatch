@@ -69,7 +69,7 @@ def build_manifest(data_dir: Path = DATA_DIR) -> dict:
             entry["data_rows"] = len(_csv_rows(path))
         files.append(entry)
     return {
-        "dataset": "MediMatch C-DAC CDCI demo catalogue (1,200 brands / 300 comparison groups)",
+        "dataset": "MediMatch C-DAC CDCI catalogue sample (1,200 brands / 300 comparison groups)",
         "source": "C-DAC CDCI Flat Files (supplied by project owner; not redistributed in git)",
         "hash_algorithm": "sha256",
         "created_at": dt.datetime.now(dt.timezone.utc).replace(microsecond=0).isoformat(),

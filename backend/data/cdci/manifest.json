@@ -1,5 +1,5 @@
 {
-  "dataset": "MediMatch C-DAC CDCI demo catalogue (1,200 brands / 300 comparison groups)",
+  "dataset": "MediMatch C-DAC CDCI catalogue sample (1,200 brands / 300 comparison groups)",
   "source": "C-DAC CDCI Flat Files (supplied by project owner; not redistributed in git)",
   "hash_algorithm": "sha256",
   "created_at": "2026-12-07T06:36:19+00:00",

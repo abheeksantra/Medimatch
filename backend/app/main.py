@@ -61,7 +61,7 @@ def _startup_tasks() -> None:
 async def lifespan(_app: FastAPI):
     # On Vercel every cold start would repeat this, and a slow or sleeping
     # database would fail the whole function. The schema and aliases are set
-    # up once by `python -m app.demo_catalogue` instead (see README).
+    # up once by `python -m app.importer` instead (see README).
     if not is_serverless():
         _startup_tasks()
     yield

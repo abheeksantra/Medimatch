@@ -1,5 +1,5 @@
 // Draws a typed sample prescription onto a canvas and returns it as a PNG data URL.
-// The real OCR engine then reads this image, so the demo always has a reliable,
+// The real OCR engine then reads this image, so the site always has a reliable,
 // clearly labelled example without needing a photo of a real prescription.
 
 // Synthetic lines (brand, ingredient, strength, form), the same as
@@ -24,10 +24,10 @@ export function createSamplePrescriptionImage() {
   // Letterhead
   ctx.fillStyle = '#0A2540';
   ctx.font = 'bold 40px Arial, sans-serif';
-  ctx.fillText('Sample Clinic (Demo)', 60, 80);
+  ctx.fillText('Sample Clinic', 60, 80);
   ctx.font = '26px Arial, sans-serif';
   ctx.fillStyle = '#334E68';
-  ctx.fillText('Dr. Demo Doctor, MBBS  |  Not a real prescription', 60, 122);
+  ctx.fillText('Dr. Sample Doctor, MBBS  |  Not a real prescription', 60, 122);
 
   ctx.strokeStyle = '#0D9488';
   ctx.lineWidth = 4;
@@ -49,7 +49,7 @@ export function createSamplePrescriptionImage() {
 
   ctx.font = 'italic 24px Arial, sans-serif';
   ctx.fillStyle = '#486581';
-  ctx.fillText('Generated sample image for demonstrating OCR', 60, height - 50);
+  ctx.fillText('Generated sample image for OCR testing only', 60, height - 50);
 
   return canvas.toDataURL('image/png');
 }

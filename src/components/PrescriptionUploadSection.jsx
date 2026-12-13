@@ -158,7 +158,7 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
   const handleFileSelected = (file) => {
     if (!file) return;
     if (file.type === 'application/pdf') {
-      setErrorMessage('PDF files are not supported in this demo. Please upload a photo or screenshot (JPG, PNG or WEBP).');
+      setErrorMessage('PDF files are not supported. Please upload a photo or screenshot (JPG, PNG or WEBP).');
       setStage('error');
       return;
     }

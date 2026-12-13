@@ -45,7 +45,7 @@ class MedicineOut(BaseModel):
     manufacturer: str = Field(description="Supplier name from SupplierMaster")
     supplier: SupplierOut
     generic: GenericSummaryOut
-    category: Optional[str] = Field(None, description="Heuristic demo browsing label")
+    category: Optional[str] = Field(None, description="Heuristic browsing label")
     comparison_group_id: Optional[str] = None
     comparison_position: Optional[int] = None
     license_status: str

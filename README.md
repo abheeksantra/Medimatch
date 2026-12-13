@@ -1,8 +1,11 @@
 # MediMatch
 
-College project demo (Phase 1). MediMatch helps users read medicine names from a
+College project. MediMatch helps users read medicine names from a
 prescription image, look up each medicine's composition, and explore other brands
-that list the same active ingredients.
+that list the same active ingredients. It serves 1,200 brand records in 300 comparison
+groups from the C-DAC CDCI catalogue.
+
+**Live site:** <https://medimatch-two-pi.vercel.app>
 
 **Stack:** React + Vite + Tailwind CSS (frontend) · FastAPI + PostgreSQL (backend) ·
 Tesseract.js (OCR, runs in the browser)
@@ -38,9 +41,7 @@ redistribution terms are unclear. See `backend/data/cdci/README.md` for how to p
 source. There are no prices, MRP, pack sizes or availability. Category labels are
 heuristic. The selection report (`README_SELECTION_REPORT.md`) is supplied with the data files.
 
-The 36-record Phase 1 demo CSV (`backend/data/demo_medicines.csv`) is not loaded by default; see "Demo dataset (optional)".
-
-## Running the demo (Windows)
+## Running locally (Windows)
 
 1. First time only: set up PostgreSQL and import the catalogue (see `backend/README.md`):
 
@@ -66,7 +67,7 @@ The 36-record Phase 1 demo CSV (`backend/data/demo_medicines.csv`) is not loaded
    requests to the backend on port 8000. The browser never sees database credentials.
 
 The first OCR scan downloads the Tesseract engine and English language data
-(a few MB) from a CDN, so **the demo machine needs internet for the first scan**.
+(a few MB) from a CDN, so **the computer needs internet for the first scan**.
 
 ## Build
 
@@ -181,12 +182,6 @@ $env:VERCEL = "1"; backend\.venv\Scripts\python.exe -m uvicorn api.index:app --p
 # second terminal:
 npx vite preview          # http://localhost:4173, /api is proxied to port 8000
 ```
-
-### Demo dataset (optional)
-
-`python -m app.demo_catalogue import` loads the 36-brand Phase 1 list into an **empty**
-database instead (build with `npm run build:demo` and set `MEDIMATCH_DATASET=demo` on Vercel).
-It refuses a database that already holds C-DAC rows, so the two are never mixed.
 
 ## Next steps (planned)
 
