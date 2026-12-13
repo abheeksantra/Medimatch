@@ -83,11 +83,11 @@ export default function Footer() {
           </div>
         </div>
 
-        {/* Clinical Disclaimer */}
-        <div className="mt-10 flex flex-col gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-xs text-navy-300 sm:flex-row sm:items-center">
-          <AlertCircle className="h-4 w-4 shrink-0 text-teal-400" />
-          <p>
-            <strong className="text-white">Medical Disclaimer:</strong> MediMatch is an
+        {/* Clinical Disclaimer: compact note, no box */}
+        <div role="note" aria-label="Medical disclaimer" className="mt-8 flex items-start gap-2 text-xs leading-relaxed text-navy-300">
+          <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-teal-400" aria-hidden="true" />
+          <p className="max-w-4xl">
+            <strong className="font-semibold text-white">Medical disclaimer:</strong> MediMatch is an
             informational tool using catalogue data. {DATASET_COPY.footerDisclaimerGroup} are not
             necessarily interchangeable, and OCR can misread prescriptions. It does not
             provide medical advice. Always consult a qualified doctor or pharmacist before
@@ -96,7 +96,7 @@ export default function Footer() {
         </div>
 
         <div className="mt-8 flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 text-xs text-navy-400 sm:flex-row">
-          <p>© {new Date().getFullYear()} MediMatch · College project</p>
+          <p>© {new Date().getFullYear()} MediMatch</p>
           <p>OCR by Tesseract.js · Runs in your browser</p>
         </div>
       </div>

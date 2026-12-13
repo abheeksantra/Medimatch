@@ -14,7 +14,7 @@ export const DATASET_COPY = {
   trustGrouping:
     'Brands are grouped only when they share one C-DAC Generic Identifier. That is a data-linkage rule, not proof of clinical interchangeability.',
   trustLabelled: 'Every record shows its C-DAC identifiers and source. Categories are heuristic browsing labels.',
-  footerData: 'College project. Uses a 1,200-brand sample of the C-DAC CDCI catalogue, which contains no prices.',
+  footerData: 'Uses a 1,200-brand sample of the C-DAC CDCI catalogue, which contains no prices.',
   footerDisclaimerGroup: 'Brands that share a C-DAC generic formulation record',
   searchExamples: 'e.g., Omniclav, Metformin, Cipla',
   quickSearches: ['Omniclav', 'Metformin', 'Atorvastatin', 'Pantoprazole', 'Cetirizine'],
