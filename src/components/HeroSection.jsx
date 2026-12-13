@@ -154,7 +154,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                         Composition
                       </p>
                       <h2 className="font-display text-base font-bold text-ink">
-                        Acetaminophen • 650 mg • Oral tablet
+                        Paracetamol • 650 mg • Oral tablet
                       </h2>
                     </div>
                   </div>
@@ -217,17 +217,6 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                   ))}
                 </div>
 
-                {/* Differences badge: inside the card, bottom-left, above the action */}
-                <div className="mt-4 flex w-fit max-w-full items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-2.5">
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-icon">
-                    <ShieldCheck className="h-4 w-4" />
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-ink">Differences highlighted</p>
-                    <p className="text-[11px] text-muted">Strength, form & release type</p>
-                  </div>
-                </div>
-
                 {/* Card Footer Action */}
                 <button
                   type="button"
@@ -237,6 +226,17 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                   <span>Explore this example</span>
                   <ArrowRight className="h-4 w-4" />
                 </button>
+              </div>
+
+              {/* Floating Micro Badge */}
+              <div className="animate-float-slow absolute -bottom-4 -left-3 hidden items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-2.5 shadow-elevated motion-reduce:animate-none sm:flex">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-icon">
+                  <ShieldCheck className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-xs font-bold text-ink">Differences highlighted</p>
+                  <p className="text-[11px] text-muted">Strength, form & release type</p>
+                </div>
               </div>
 
             </div>
