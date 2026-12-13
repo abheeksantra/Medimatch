@@ -153,12 +153,12 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                         Composition
                       </p>
                       <h2 className="font-display text-base font-bold text-ink">
-                        Paracetamol • 650 mg • Tablet
+                        Acetaminophen • 650 mg • Oral tablet
                       </h2>
                     </div>
                   </div>
                   <span className="inline-flex items-center gap-1 rounded-full border border-warn-line bg-warn-soft px-2.5 py-1 text-xs font-semibold text-warn">
-                    Demo example
+                    Catalogue example
                   </span>
                 </div>
 
@@ -170,8 +170,8 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                         <Pill className="h-4 w-4 text-primary-icon" />
                       </div>
                       <div>
-                        <p className="text-sm font-bold text-ink">Dolo 650</p>
-                        <p className="text-xs text-muted">Micro Labs Ltd • Tablet</p>
+                        <p className="text-sm font-bold text-ink">PCM 650</p>
+                        <p className="text-xs text-muted">Intas Pharmaceuticals Limited • Group CG115</p>
                       </div>
                     </div>
                     <div className="text-right">
@@ -187,8 +187,10 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                   </div>
 
                   {[
-                    { brand: 'Calpol 650', maker: 'GlaxoSmithKline Pharmaceuticals Ltd', same: true, note: 'Same strength & form' },
-                    { brand: 'Calpol 500', maker: 'GlaxoSmithKline Pharmaceuticals Ltd', same: false, note: 'Different strength' },
+                    // C-DAC comparison group CG115 (Acetaminophen 650 mg oral tablet)
+                    { brand: 'Parafizz 650', maker: 'Cipla Limited', same: true, note: 'Same strength & form' },
+                    { brand: 'Welset 650', maker: 'Sun Pharmaceutical Industries Limited', same: true, note: 'Same strength & form' },
+                    { brand: 'XTPara 650', maker: 'Torrent Pharmaceuticals Limited', same: true, note: 'Same strength & form' },
                   ].map((row) => (
                     <div
                       key={row.brand}
@@ -214,10 +216,21 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                   ))}
                 </div>
 
+                {/* Differences badge: inside the card, bottom-left, above the action */}
+                <div className="mt-4 flex w-fit max-w-full items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-icon">
+                    <ShieldCheck className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-ink">Differences highlighted</p>
+                    <p className="text-[11px] text-muted">Strength, form & release type</p>
+                  </div>
+                </div>
+
                 {/* Card Footer Action */}
                 <button
                   type="button"
-                  onClick={() => onHeroSearch('Dolo 650')}
+                  onClick={() => onHeroSearch('PCM 650')}
                   className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-accent py-2.5 text-sm font-semibold text-on-primary shadow-teal-glow transition-all hover:bg-accent-hover"
                 >
                   <span>Explore this example</span>
@@ -225,16 +238,6 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                 </button>
               </div>
 
-              {/* Floating Micro Badge */}
-              <div className="animate-float-slow absolute -bottom-4 -left-3 hidden items-center gap-2.5 rounded-2xl border border-line bg-card px-4 py-2.5 shadow-elevated motion-reduce:animate-none sm:flex">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary text-primary-icon">
-                  <ShieldCheck className="h-4 w-4" />
-                </div>
-                <div>
-                  <p className="text-xs font-bold text-ink">Differences highlighted</p>
-                  <p className="text-[11px] text-muted">Strength, form & release type</p>
-                </div>
-              </div>
             </div>
           </div>
         </div>
