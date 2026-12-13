@@ -181,18 +181,35 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                   </div>
                 </div>
 
-                {/* Potential alternatives */}
-                <div className="mt-4 space-y-2.5">
-                  <div className="flex items-center justify-between px-1 text-xs font-semibold uppercase tracking-wider text-faint">
-                    <span>Potential ingredient-based matches</span>
+                {/* Potential alternatives: same-strength brands (CG115), then a
+                    different-strength brand from another group (CG116), kept apart */}
+                {[
+                  {
+                    title: 'Potential ingredient-based matches',
+                    group: 'Group CG115',
+                    // C-DAC comparison group CG115 (Acetaminophen 650 mg oral tablet)
+                    rows: [
+                      { brand: 'Parafizz 650', maker: 'Cipla Limited', same: true, note: 'Same strength & form' },
+                      { brand: 'Welset 650', maker: 'Sun Pharmaceutical Industries Limited', same: true, note: 'Same strength & form' },
+                      { brand: 'XTPara 650', maker: 'Torrent Pharmaceuticals Limited', same: true, note: 'Same strength & form' },
+                    ],
+                  },
+                  {
+                    title: 'Different strength · not a match',
+                    group: 'Group CG116',
+                    // C-DAC comparison group CG116 (Acetaminophen 500 mg oral tablet)
+                    rows: [
+                      { brand: 'Paracip CAPLET 500 mg', maker: 'Cipla Limited • 500 mg oral tablet', same: false, note: 'Different strength' },
+                    ],
+                  },
+                ].map((section) => (
+                <div key={section.group} className="mt-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-3 px-1 text-xs font-semibold uppercase tracking-wider text-faint">
+                    <span>{section.title}</span>
+                    <span className="shrink-0 normal-case tracking-normal">{section.group}</span>
                   </div>
 
-                  {[
-                    // C-DAC comparison group CG115 (Acetaminophen 650 mg oral tablet)
-                    { brand: 'Parafizz 650', maker: 'Cipla Limited', same: true, note: 'Same strength & form' },
-                    { brand: 'Welset 650', maker: 'Sun Pharmaceutical Industries Limited', same: true, note: 'Same strength & form' },
-                    { brand: 'XTPara 650', maker: 'Torrent Pharmaceuticals Limited', same: true, note: 'Same strength & form' },
-                  ].map((row) => (
+                  {section.rows.map((row) => (
                     <div
                       key={row.brand}
                       className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition-all ${
@@ -216,6 +233,7 @@ export default function HeroSection({ onHeroSearch, onGoToUpload }) {
                     </div>
                   ))}
                 </div>
+                ))}
 
                 {/* Card Footer Action */}
                 <button
