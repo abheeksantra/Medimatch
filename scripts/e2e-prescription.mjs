@@ -5,9 +5,9 @@
 //
 // Needs the backend running (backend/run.ps1). The first run downloads the
 // English OCR language data. Exit code 0 = all checks passed.
-import { readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createWorker } from 'tesseract.js';
 import { ocrLinesFromResult, buildMatchPayload } from '../src/lib/ocrPayload.js';
@@ -19,16 +19,25 @@ const imagePath =
   args[0] || fileURLToPath(new URL('../backend/tests/fixtures/synthetic_prescription.png', import.meta.url));
 
 const image = readFileSync(imagePath);
-const pageHeight = image.readUInt32BE(20); // PNG IHDR height
+const isDefaultFixture = !args[0];
+const pageHeight = image.length > 24 && image.subarray(1, 4).toString() === 'PNG'
+  ? image.readUInt32BE(20) // PNG IHDR height
+  : null;
 
-// Cache the language data outside the repository
-const worker = await createWorker('eng', 1, { cachePath: join(tmpdir(), 'medimatch-tesseract') });
+// Tesseract.js does not create cachePath in every runtime. Create it first.
+const cachePath = join(tmpdir(), 'medimatch-tesseract');
+mkdirSync(cachePath, { recursive: true });
+const worker = await createWorker('eng', 1, { cachePath });
 const { data } = await worker.recognize(image, {}, { blocks: true });
 await worker.terminate();
 
 const ocrLines = ocrLinesFromResult(data);
 const text = (data.text || '').trim();
+console.log(`Image: ${basename(imagePath)}`);
 console.log(`OCR: ${ocrLines.length} lines, overall confidence ${Math.round(data.confidence)}%`);
+console.log('\n--- RAW OCR TEXT ---\n' + text);
+console.log('\n--- OCR LINES / CONFIDENCE ---');
+for (const line of ocrLines) console.log(`  [${line.confidence ?? '-'}%] ${line.text}`);
 
 const res = await fetch(`${API}/api/prescription/match`, {
   method: 'POST',
@@ -55,6 +64,32 @@ for (const line of body.lines) {
 }
 console.log('\nIgnored:');
 for (const i of body.ignored_lines) console.log(`  - ${i.text}  [${i.reason}]`);
+
+if (!isDefaultFixture) {
+  let exact = 0, uncertain = 0, noMatch = 0;
+  console.log('\n--- PARSED ENTRIES / CANDIDATE STRENGTHS ---');
+  for (const line of body.lines) {
+    if (line.status === 'exact') exact += 1;
+    else if (line.status === 'uncertain') uncertain += 1;
+    else noMatch += 1;
+    const ingredients = line.parsed.ingredients.map((ing) => {
+      const current = ing.strength || 'strength not read';
+      const options = ing.possible_strengths?.length ? `; catalogue candidates: ${ing.possible_strengths.join(', ')} (not confirmed)` : '';
+      const shown = ing.display_name || ing.name;
+      const read = shown !== ing.name ? ` (OCR read: ${ing.name})` : '';
+      return `${shown}${read}: ${current}${options}`;
+    }).join(' | ') || `unidentified text: ${line.parsed.brand || line.text}`;
+    console.log(`  ${line.status_label}: ${ingredients}`);
+    for (const group of line.groups) {
+      console.log(`    ${group.label} (${group.total})`);
+      for (const candidate of group.candidates) console.log(`      - ${candidate.medicine.product_name}: ${candidate.catalogue_formulation}`);
+    }
+    for (const reason of line.review_reasons) console.log(`    review: ${reason}`);
+  }
+  console.log(`\nSummary: ${body.lines.length} entries · ${exact} exact · ${uncertain} to confirm · ${noMatch} no match`);
+  console.log('Diagnostic run completed. Review the OCR and manual-confirmation flags; this script does not certify a prescription reading.');
+  process.exit(0);
+}
 
 const dolo = byBrand('Dolo 650');
 const telma = byBrand('Telma 40');

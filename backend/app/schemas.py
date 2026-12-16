@@ -227,12 +227,16 @@ class PrescriptionMatchRequest(BaseModel):
 
 class ParsedIngredientOut(BaseModel):
     name: str
+    display_name: Optional[str] = Field(
+        default=None, description="Name to show: as written, or the identified ingredient when OCR text was corrected"
+    )
     canonical_name: str
     salt: Optional[str] = None
     strength: Optional[str] = None
     strength_normalised: Optional[str] = None
     alias_note: Optional[str] = None
     ocr_corrected_from: Optional[str] = None
+    possible_strengths: List[str] = Field(default_factory=list, description="Catalogue strength candidates only; not confirmed prescription values")
 
 
 class ParsedLineOut(BaseModel):

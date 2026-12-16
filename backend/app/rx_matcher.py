@@ -57,14 +57,15 @@ NO_MATCH = "no_match"
 
 CATEGORY_LABELS = {
     EXACT: "Exact catalogue match",
-    UNCERTAIN: "Exact catalogue match: confirm the prescription reading",
+    UNCERTAIN: "Possible catalogue match — confirm the prescription reading",
     NO_MATCH: "No exact catalogue matches found",
 }
 CATEGORY_HELP = {
     EXACT: "Ingredient set, strength of every ingredient, dosage form, route and release type match the "
            "catalogue record. Verify the formulation; this is not a substitution recommendation.",
-    UNCERTAIN: "These records match the ingredients, strengths and formulation as read, but the prescription "
-               "reading itself needs confirming. Check with a pharmacist.",
+    UNCERTAIN: "These catalogue records are candidates only. OCR may have corrected text or failed to read "
+               "one or more strengths. Confirm the medicine, every strength and formulation against the original "
+               "prescription with a pharmacist; these are not substitution recommendations.",
     NO_MATCH: "No catalogue record has the same ingredients, strengths and formulation as the prescription line.",
 }
 CATEGORY_LIMITS = {EXACT: 12, UNCERTAIN: 12}
@@ -154,6 +155,14 @@ def _fmt_strength(s: Optional[Strength]) -> str:
     return s.display if s else "strength not stated"
 
 
+def _strength_candidate_sort_key(display: str) -> tuple:
+    parsed = find_strengths(display)
+    if not parsed:
+        return ("zz", Decimal("0"), "")
+    strength = parsed[0][2]
+    return (strength.dimension, strength.value, strength.per or "")
+
+
 def classify(line: ParsedLine, f: CatalogueFormulation) -> Optional[tuple[str, list[str]]]:
     """Return (category, reasons) for an exact catalogue match, or None: a record that is not an exact
     match (other strength, extra or missing ingredients, other form, route or release) is never shown."""
@@ -187,6 +196,49 @@ def classify(line: ParsedLine, f: CatalogueFormulation) -> Optional[tuple[str, l
     if reasons:
         return UNCERTAIN, reasons
     return EXACT, ["Same ingredient(s), strength, dosage form, route and release type as written."]
+
+
+def _missing_strength_formulations(
+    line: ParsedLine, formulations: list[CatalogueFormulation]
+) -> list[CatalogueFormulation]:
+    """Return catalogue formulations that can be shown only as strength candidates.
+
+    Ingredient identity/set, any strength that *was* read, dosage form, route,
+    release and any explicit salt constraints must agree. A missing prescription
+    strength is never filled into ParsedLine and these records are always emitted
+    in the UNCERTAIN bucket.
+    """
+    rx = {ingredient.canonical: ingredient for ingredient in line.ingredients}
+    if not rx or not any(ingredient.strength is None for ingredient in rx.values()):
+        return []
+    rx_set = frozenset(rx)
+    out = []
+    for formulation in formulations:
+        if formulation.ingredient_set != rx_set or len(formulation.components) != len(rx):
+            continue
+        if line.dosage_form is None or formulation.form is None or line.dosage_form != formulation.form:
+            continue
+        if line.route and formulation.route and line.route != formulation.route:
+            continue
+        if (line.release or "standard") != formulation.release:
+            continue
+        compatible = True
+        for component in formulation.components:
+            prescribed = rx[component.canonical]
+            if component.strength is None:
+                compatible = False
+                break
+            if prescribed.strength is not None and not prescribed.strength.same_as(component.strength):
+                compatible = False
+                break
+            rx_salt = _salt_core(prescribed.salt, component.canonical)
+            cat_salt = _salt_core(component.salt, component.canonical)
+            if rx_salt and cat_salt and rx_salt != cat_salt:
+                compatible = False
+                break
+        if compatible:
+            out.append(formulation)
+    return out
 
 
 # ---------------------------------------------------------------------------
@@ -369,24 +421,25 @@ def _apply_brand(line: ParsedLine, formulations: list[CatalogueFormulation], ind
 
 def _ingredient_out(i: ParsedIngredient) -> dict:
     return {
-        "name": i.name,
+        "name": i.name,  # text as read (OCR or typed), kept for traceability
+        "display_name": i.display_name or i.name,
         "canonical_name": i.canonical,
         "salt": i.salt,
         "strength": i.strength.display if i.strength else None,
         "strength_normalised": i.strength.canonical() if i.strength else None,
         "alias_note": i.alias_note,
         "ocr_corrected_from": i.ocr_corrected_from,
+        "possible_strengths": list(i.possible_strengths),
     }
 
 
 def match_line(line: ParsedLine, formulations: list[CatalogueFormulation], index=None) -> dict:
-    """index: approved aliases (app.aliases.AliasIndex), used after extraction for
-    curated brand names and verified combination shorthand."""
+    """Match strictly; missing-strength catalogue formulations are candidates only."""
     _apply_shorthand(line, index)
     brand_note, brand_in_catalogue = _apply_brand(line, formulations, index)
 
     buckets: dict[str, list[dict]] = {EXACT: [], UNCERTAIN: []}
-    excluded = 0  # records sharing a prescribed ingredient that are not exact matches
+    excluded = 0
     rx_set = frozenset(i.canonical for i in line.ingredients)
     for f in formulations:
         result = classify(line, f)
@@ -404,18 +457,57 @@ def match_line(line: ParsedLine, formulations: list[CatalogueFormulation], index
                 "catalogue_formulation": f.generic_name,
             })
 
+    missing_strength_candidates = _missing_strength_formulations(line, formulations) if not buckets[EXACT] else []
+    for f in missing_strength_candidates:
+        reason = [
+            "Candidate only: the prescription strength was not reliably read. "
+            "This catalogue strength is not confirmed as the prescribed strength."
+        ]
+        for b in f.brands:
+            buckets[UNCERTAIN].append({
+                "medicine": b,
+                "category": UNCERTAIN,
+                "category_label": CATEGORY_LABELS[UNCERTAIN],
+                "reasons": reason,
+                "catalogue_formulation": f.generic_name,
+                "candidate_type": "missing_strength",
+            })
+
+    # Expose the possible strengths from compatible catalogue formulations as
+    # candidate values, not as parsed/confirmed prescription values.
+    for ingredient in line.ingredients:
+        if ingredient.strength is not None:
+            continue
+        options = sorted({
+            component.strength.display
+            for formulation in missing_strength_candidates
+            for component in formulation.components
+            if component.canonical == ingredient.canonical and component.strength is not None
+        }, key=_strength_candidate_sort_key)
+        setattr(ingredient, "possible_strengths", options)
+
     status = next((c for c in (EXACT, UNCERTAIN) if buckets[c]), NO_MATCH)
-    if status != EXACT and line.ingredients:
+    if status == NO_MATCH and line.ingredients:
         line.review_reasons.append("No exact catalogue match was found for this line.")
+    elif missing_strength_candidates:
+        line.review_reasons.append(
+            "Catalogue formulations are shown only as possible strength candidates because the prescription strength was not read. Confirm the prescribed strength from the original image."
+        )
 
     groups = []
     for category in (EXACT, UNCERTAIN):
         items = buckets[category]
         if items:
+            is_missing_strength_group = category == UNCERTAIN and any(
+                item.get("candidate_type") == "missing_strength" for item in items
+            )
             groups.append({
                 "category": category,
-                "label": CATEGORY_LABELS[category],
-                "help": CATEGORY_HELP[category],
+                "label": "Possible catalogue formulations — confirm strength" if is_missing_strength_group else CATEGORY_LABELS[category],
+                "help": (
+                    "These formulations share the identified ingredient(s) and dosage form. Their strengths come from the catalogue only; no strength has been inferred from the prescription. Check the original prescription."
+                    if is_missing_strength_group else CATEGORY_HELP[category]
+                ),
                 "total": len(items),
                 "candidates": items[: CATEGORY_LIMITS[category]],
             })

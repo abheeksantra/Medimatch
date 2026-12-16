@@ -227,6 +227,8 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
 
   const resultLines = results?.lines || [];
   const exactCount = resultLines.filter((line) => line.status === 'exact').length;
+  const confirmCount = resultLines.filter((line) => line.status === 'uncertain').length;
+  const noMatchCount = resultLines.filter((line) => line.status === 'no_match').length;
 
   return (
     <section id="upload-rx" className="bg-canvas py-16 sm:py-24">
@@ -563,7 +565,7 @@ export default function PrescriptionUploadSection({ onCompareMedicine }) {
                     </span>
                     <h3 className="mt-1 font-display text-xl font-bold text-ink">
                       {resultLines.length} medicine line{resultLines.length === 1 ? '' : 's'} found ·{' '}
-                      {exactCount} with an exact catalogue match
+                      {exactCount} exact · {confirmCount} need{confirmCount === 1 ? 's' : ''} review · {noMatchCount} no match
                     </h3>
                   </div>
                   <button
@@ -670,8 +672,40 @@ function ParsedField({ label, value, note }) {
   );
 }
 
+// Name to show for an ingredient: the identified ingredient when OCR text was
+// corrected, otherwise the name as read. The raw reading stays in `ing.name`.
+const ingredientLabel = (ing) => ing.display_name || ing.name;
+
+function ingredientNote(ing) {
+  const notes = [];
+  if (ing.ocr_corrected_from && ingredientLabel(ing) !== ing.name) notes.push(`OCR read: ${ing.name}`);
+  if (ing.alias_note) notes.push(ing.alias_note);
+  return notes.join(' · ') || null;
+}
+
+// Short line status shown in the results. The status itself comes from the
+// backend and is never changed here: "uncertain" always shows as Needs review.
+const STATUS_BADGES = {
+  exact: 'Exact match',
+  uncertain: 'Needs review',
+  no_match: 'No match',
+};
+
+// Where the line's text came from: OCR as read, OCR text edited by the user, or typed.
+const LINE_SOURCE_BADGES = {
+  edited: {
+    label: 'Manually corrected',
+    title: 'This line was edited after OCR. It is your text, not the OCR reading, and has no OCR confidence.',
+  },
+  typed: {
+    label: 'Typed by you',
+    title: 'This line was typed, not read from an image.',
+  },
+};
+
 function ResultLine({ line, onCompareMedicine }) {
   const { parsed } = line;
+  const sourceBadge = LINE_SOURCE_BADGES[line.source];
   return (
     <div className="rounded-2xl border border-line bg-card p-5 shadow-soft">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -679,11 +713,31 @@ function ResultLine({ line, onCompareMedicine }) {
           <span className="font-sans font-semibold text-faint">Prescription line: </span>
           {line.text}
         </p>
-        <span
-          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${CATEGORY_STYLES[line.status] || CATEGORY_STYLES.no_match}`}
-        >
-          {line.status_label}
-        </span>
+        <div className="flex flex-wrap items-center gap-1.5">
+          {sourceBadge && (
+            <span
+              title={sourceBadge.title}
+              className="inline-flex items-center gap-1 rounded-full border border-line-strong bg-subtle px-2.5 py-0.5 text-[11px] font-semibold text-ink-soft"
+            >
+              <PencilLine className="h-3 w-3" />
+              {sourceBadge.label}
+            </span>
+          )}
+          <span
+            title={[line.status_label, ...(line.review_reasons || [])].join('\n')}
+            className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${CATEGORY_STYLES[line.status] || CATEGORY_STYLES.no_match}`}
+          >
+            {STATUS_BADGES[line.status] || STATUS_BADGES.no_match}
+          </span>
+          {line.status === 'exact' && line.review_required && (
+            <span
+              title={line.review_reasons.join('\n')}
+              className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${CATEGORY_STYLES.uncertain}`}
+            >
+              Needs review
+            </span>
+          )}
+        </div>
       </div>
 
       <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 rounded-xl bg-subtle px-4 py-3 sm:grid-cols-3">
@@ -692,37 +746,28 @@ function ResultLine({ line, onCompareMedicine }) {
           <ParsedField
             key={`${ing.canonical_name}-${i}`}
             label={parsed.ingredients.length > 1 ? `Ingredient ${i + 1}` : 'Ingredient'}
-            value={`${ing.name}${ing.strength ? ` ${ing.strength}` : ''}`}
-            note={ing.alias_note || (ing.ocr_corrected_from ? `read as “${ing.ocr_corrected_from}”` : null)}
+            value={`${ingredientLabel(ing)}${ing.strength ? ` ${ing.strength}` : ''}`}
+            note={ingredientNote(ing)}
           />
         ))}
+        {parsed.ingredients.some((ing) => ing.possible_strengths?.length) && (
+          <div className="col-span-2 sm:col-span-3">
+            <dt className="text-[10px] font-semibold uppercase tracking-wider text-faint">Possible catalogue strengths — not confirmed</dt>
+            <dd className="text-xs font-medium text-warn">
+              {parsed.ingredients.map((ing) => ing.possible_strengths?.length
+                ? `${ingredientLabel(ing)}: ${ing.possible_strengths.join(', ')}` : null).filter(Boolean).join(' · ')}
+            </dd>
+          </div>
+        )}
         <ParsedField label="Dosage form" value={parsed.dosage_form} />
         <ParsedField label="Route" value={parsed.route} note={parsed.route_source} />
         <ParsedField label="Release" value={parsed.release} />
-        {line.ocr_confidence !== null && line.ocr_confidence !== undefined && (
-          <ParsedField label="OCR line confidence" value={`${line.ocr_confidence}%`} />
-        )}
       </dl>
       {parsed.brand_note && <p className="mt-2 text-[11px] text-faint">{parsed.brand_note}</p>}
 
-      {line.review_required && (
-        <div className="mt-3 flex items-start gap-2 rounded-xl border border-warn-line bg-warn-soft px-3 py-2 text-xs text-warn">
-          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warn-icon" />
-          <div>
-            <p className="font-semibold">Manual verification required</p>
-            <ul className="mt-0.5 list-disc pl-4">
-              {line.review_reasons.map((reason) => (
-                <li key={reason}>{reason}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      )}
-
       {line.groups.length === 0 ? (
-        <p className="mt-3 flex items-center gap-2 text-xs font-semibold text-ink-soft">
-          <AlertTriangle className="h-4 w-4 text-warn-icon" />
-          No exact catalogue matches found.
+        <p className="mt-3 text-xs text-muted">
+          No catalogue match. If OCR misread this line, correct it with Edit text.
           {line.excluded_non_exact > 0 &&
             ` ${line.excluded_non_exact} record(s) with a different strength, ingredient set or formulation were not shown.`}
         </p>
@@ -758,9 +803,6 @@ function ResultLine({ line, onCompareMedicine }) {
                           {cand.catalogue_formulation}
                         </p>
                         <p className="text-[11px] text-muted">{m.manufacturer}</p>
-                        {cand.reasons.length > 0 && (
-                          <p className="text-[11px] text-faint">{cand.reasons.join(' · ')}</p>
-                        )}
                       </div>
                       <button
                         type="button"

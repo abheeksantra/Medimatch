@@ -513,7 +513,7 @@ export default function MedicineSearchSection({ externalSearch }) {
         setErrorMessage(err.message);
         setSuggestState('error');
       }
-    }, 250);
+    }, 160);
     return () => {
       clearTimeout(timer);
       controller.abort();

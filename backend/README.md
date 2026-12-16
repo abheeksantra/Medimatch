@@ -40,13 +40,25 @@ backend/
 ## Database setup (Windows, first time only)
 
 PostgreSQL runs as a **portable** server, with no admin rights and no Windows service.
-The binaries and data folder live in `%LOCALAPPDATA%\MediMatch\`, deliberately outside
-OneDrive, because syncing a live database folder can corrupt it. It listens on
-`127.0.0.1:5433` only.
+The data folder, log and superuser password live in `%USERPROFILE%\.medimatch\`
+(override with `MEDIMATCH_PG_ROOT`). That is deliberately outside OneDrive, because syncing
+a live database folder can corrupt it, and outside `%LOCALAPPDATA%`: packaged (MSIX) apps such
+as the Claude desktop app get a private copy of `%LOCALAPPDATA%`, so a folder created there
+from such an app is invisible to your normal terminal. An existing
+`%LOCALAPPDATA%\MediMatch\` setup is still used if no `.medimatch` folder exists.
+It listens on `127.0.0.1:5433` only.
 
-1. Download the PostgreSQL Windows binaries zip from EnterpriseDB
-   (`postgresql-18.x-windows-x64-binaries.zip`). Extract it so that
-   `%LOCALAPPDATA%\MediMatch\pgsql\bin\pg_ctl.exe` exists.
+1. Get PostgreSQL binaries. `db.ps1` uses the first usable install it finds:
+   `MEDIMATCH_PG_HOME`, `%USERPROFILE%\.medimatch\pgsql`, `%LOCALAPPDATA%\MediMatch\pgsql`,
+   `PATH`, installs registered in the Windows registry, `%ProgramFiles%\PostgreSQL\<version>`.
+   Any PostgreSQL 14+ works for a new data folder; an existing one needs the major version it
+   was created with (`.\scripts\db.ps1 status` shows what is used). If you have none, download
+   the PostgreSQL 18 Windows x64 binaries zip from
+   https://www.enterprisedb.com/download-postgresql-binaries and extract it so that
+   `%USERPROFILE%\.medimatch\pgsql\bin\pg_ctl.exe` exists.
+
+   If `db.ps1` reports a MediMatch folder "inside an app's private storage", it prints a
+   `robocopy` command that copies it to `%USERPROFILE%\.medimatch` (the original is kept).
 2. Create the Python environment:
 
    ```powershell
@@ -57,7 +69,7 @@ OneDrive, because syncing a live database folder can corrupt it. It listens on
 
 3. Create the database. This generates random passwords and writes the app's credentials
    to `backend\.env`, which is git-ignored. The superuser password is kept in
-   `%LOCALAPPDATA%\MediMatch\superuser-password.txt`.
+   `%USERPROFILE%\.medimatch\superuser-password.txt`.
 
    ```powershell
    .\scripts\db.ps1 init

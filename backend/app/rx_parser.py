@@ -194,7 +194,7 @@ def find_strengths(text: str) -> list[tuple[int, int, Strength]]:
 FORM_PATTERNS = [
     (r"\b(?:eye|ophthalmic)\s+(?:drops?|solution|suspension|ointment)\b|\beye\s*drops?\b", "eye_preparation", "ophthalmic"),
     (r"\b(?:ear|otic)\s+drops?\b", "ear_preparation", "otic"),
-    (r"\bnasal\s+(?:spray|drops?)\b", "nasal_preparation", "nasal"),
+    (r"\b(?:nasal\s+(?:sprays?|drops?)|saline\s+nasal)\b", "nasal_preparation", "nasal"),
     (r"\b(?:inhaler|inhalation|rotacaps?|respules?|nebuli[sz]er|mdi|dpi)\b", "inhalation", "inhalation"),
     (r"\b(?:inj|injection|injectable|vial|ampoule|amp|infusion)\b\.?", "injection", "parenteral"),
     (r"\bvaginal\b|\bpessary\b", "vaginal", "vaginal"),
@@ -221,11 +221,19 @@ RELEASE_PATTERNS = [
     (r"\b(?:chewable)\b", "chewable"),
 ]
 FORM_PREFIX_RE = re.compile(r"^(?:tab|tabs|tablet|cap|caps|capsule|syp|syr|syrup|inj|susp|oint|crm)\b\.?\s*", re.I)
-LIST_MARKER_RE = re.compile(r"^\s*(?:\(?\d{1,2}[.)]|[-•*·])\s*")
+# Number/list markers emitted by OCR at the *start* of a line. The single-letter
+# alternatives require punctuation or whitespace after them, so ordinary names
+# such as "Omez" are never truncated.
+LIST_MARKER_RE = re.compile(
+    r"^\s*(?:(?:\(?\d{1,2}[.)])|(?:[0oOlI|](?:[.)]|(?=\s)))|"
+    r"\[(?:\d{1,2}|[0oOlI|])\]|\[(?=\s)|(?:['`|]\s*[.)])|[-•*·])\s*",
+    re.I,
+)
 # Dosing instructions that follow an entry ("1 tab TDS after food x 3 days")
 INSTRUCTION_RE = re.compile(
     r"\s(?:[-–—:]\s*)?(?:\d+\s*(?:tab|cap|tsp|ml)\b|\b(?:od|bd|bid|tds|tid|qid|hs|sos|stat|prn)\b|\bx\s*\d+\s*days?\b"
-    r"|\b(?:once|twice|thrice)\b|\b\d-\d-\d\b|\bafter food\b|\bbefore food\b|\bfor \d+ days\b).*$",
+    r"|\b(?:once|twice|thrice)\b|\b\d-\d-\d\b|\bafter food\b|\bbefore food\b|\bfor \d+ days\b"
+    r"|\b\d+\s*sprays?\b|\bin each nostril\b|\b\d-\d\s*times daily\b).*$",
     re.I,
 )
 
@@ -303,10 +311,13 @@ class IngredientMention:
     start: int
     end: int
     fuzzy_from: Optional[str] = None   # OCR text that was corrected to this name
+    # Vocabulary spelling an OCR-corrected mention was identified as (e.g. "cetirizine"
+    # for OCR "Cetirvizine"); None when the name was read as written.
+    matched_surface: Optional[str] = None
 
 
 _WORD_RE = re.compile(r"[a-zA-Z][a-zA-Z\-]*")
-FUZZY_MIN_RATIO = 0.86
+FUZZY_MIN_RATIO = 0.85
 FUZZY_MIN_LENGTH = 6
 
 
@@ -320,11 +331,28 @@ def find_ingredients(text: str, vocab: Vocabulary) -> list[IngredientMention]:
             phrase = " ".join(w[2] for w in words[i:i + size])
             canonical = vocab.surface_to_canonical.get(phrase)
             if canonical:
-                match = (size, phrase, canonical, None)
+                match = (size, phrase, canonical, None, None)
                 break
             if phrase in vocab.corrections:
-                match = (size, phrase, vocab.corrections[phrase], phrase)
+                match = (size, phrase, vocab.corrections[phrase], phrase, vocab.corrections[phrase])
                 break
+        if match is None:
+            # OCR sometimes inserts a space inside a medicine name (for example,
+            # "Panto prazole"). Only accept a split-word repair when the joined
+            # text maps to exactly one known catalogue ingredient. Mark it as
+            # corrected so the line can never become an unreviewed exact match.
+            for size in range(min(max(vocab.max_words, 3), len(words) - i), 1, -1):
+                phrase_words = words[i:i + size]
+                joined = "".join(w[2] for w in phrase_words)
+                matches = {
+                    canonical for surface, canonical in vocab.surface_to_canonical.items()
+                    if surface.replace(" ", "") == joined
+                }
+                if len(matches) == 1:
+                    original = " ".join(w[2] for w in phrase_words)
+                    surface = next(k for k in vocab.surface_to_canonical if k.replace(" ", "") == joined)
+                    match = (size, original, next(iter(matches)), original, surface)
+                    break
         if match is None:
             # Conservative OCR correction for a single long word: one clearly
             # best vocabulary entry above a high similarity threshold.
@@ -336,9 +364,9 @@ def find_ingredients(text: str, vocab: Vocabulary) -> list[IngredientMention]:
                 )
                 if scored and scored[0][0] >= FUZZY_MIN_RATIO and (len(scored) == 1 or scored[0][0] - scored[1][0] >= 0.05):
                     k = scored[0][1]
-                    match = (1, k, vocab.surface_to_canonical[k], word)
+                    match = (1, k, vocab.surface_to_canonical[k], word, k)
         if match:
-            size, phrase, canonical, fuzzy = match
+            size, phrase, canonical, fuzzy, matched_surface = match
             start, end = words[i][0], words[i + size - 1][1]
             # Absorb trailing salt words ("metformin hydrochloride") and "(as ...)"
             j = i + size
@@ -348,7 +376,7 @@ def find_ingredients(text: str, vocab: Vocabulary) -> list[IngredientMention]:
                 end = words[j][1]
                 j += 1
             salt = f"{phrase} {' '.join(salt_words)}" if salt_words else None
-            found.append(IngredientMention(text[start:end], canonical, salt, start, end, fuzzy))
+            found.append(IngredientMention(text[start:end], canonical, salt, start, end, fuzzy, matched_surface))
             i = j
         else:
             i += 1
@@ -375,6 +403,11 @@ class ParsedIngredient:
     strength: Optional[Strength]
     alias_note: Optional[str] = None
     ocr_corrected_from: Optional[str] = None
+    # Name shown to the user. Equals ``name`` when read as written; for an
+    # OCR-corrected mention it is the identified ingredient spelling, while
+    # ``name`` keeps the original OCR text for traceability.
+    display_name: str = ""
+    possible_strengths: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -427,6 +460,13 @@ def is_medicine_line(line: OcrLine, vocab: Vocabulary) -> tuple[bool, str]:
         return True, "starts with a dosage-form prefix"
     if strengths and (has_marker or form):
         return True, "strength with a list marker or dosage form"
+    # A numbered prescription entry with a clear dosage-form cue is retained
+    # even when OCR mangles the ingredient and unit. It is returned for manual
+    # correction, never used to guess an ingredient or strength.
+    if has_marker and form:
+        return True, "numbered entry with a dosage-form cue; ingredient needs review"
+    if has_marker and re.search(r"\bsaline\s+nasal\b", body, re.I):
+        return True, "numbered saline nasal preparation; product needs review"
     return False, "no ingredient, strength or dosage-form structure"
 
 
@@ -453,6 +493,14 @@ def merge_wrapped_lines(lines: list[OcrLine], vocab: Vocabulary) -> list[OcrLine
             out.append(cur)
             i += 1
     return out
+
+
+def ingredient_display_name(m: IngredientMention) -> str:
+    """Name to show for a mention: as written, or the identified ingredient if OCR-corrected."""
+    if not m.fuzzy_from:
+        return m.surface
+    name = m.matched_surface or m.canonical
+    return name[:1].upper() + name[1:]
 
 
 def _clean_brand(text: str) -> Optional[str]:
@@ -507,6 +555,7 @@ def parse_line(line: OcrLine, vocab: Vocabulary) -> ParsedLine:
                 ParsedIngredient(
                     name=m.surface, canonical=m.canonical, salt=m.salt, strength=strength,
                     alias_note=alias_note, ocr_corrected_from=m.fuzzy_from,
+                    display_name=ingredient_display_name(m),
                 )
             )
             if m.fuzzy_from:
@@ -515,11 +564,23 @@ def parse_line(line: OcrLine, vocab: Vocabulary) -> ParsedLine:
                 )
         if len({i.canonical for i in parsed.ingredients}) < len(parsed.ingredients):
             parsed.review_reasons.append("The same ingredient appears twice on this line.")
-        missing = [i.name for i in parsed.ingredients if i.strength is None]
+        missing = [i.display_name for i in parsed.ingredients if i.strength is None]
         if missing:
             parsed.review_reasons.append(f"Strength not found for: {', '.join(missing)}.")
     else:
-        parsed.brand = _clean_brand(body)
+        # A leading dosage-form prefix ("Tab. Dolo 650") is not an instruction.
+        unknown_body = FORM_PREFIX_RE.sub("", body).strip()
+        if LIST_MARKER_RE.match(raw):
+            # Retain the OCR medicine-name text, but remove the trailing dosage
+            # instruction so it is not displayed as part of the name. The
+            # lookbehind keeps the name itself from being removed.
+            unknown_body = re.sub(
+                r"(?<=\S)\s*[-–—:|]*\s*(?:tab(?:let)?s?|caps?|capsules?|syp|syrup)\b.*$",
+                "",
+                unknown_body,
+                flags=re.I,
+            ).strip()
+        parsed.brand = _clean_brand(unknown_body)
         if strengths:
             parsed.brand_strength_hint = ", ".join(s[2].display for s in strengths)
 
@@ -543,6 +604,14 @@ def parse_line(line: OcrLine, vocab: Vocabulary) -> ParsedLine:
 
     if not parsed.ingredients:
         parsed.review_reasons.append("No active ingredient is written on this line.")
+        if LIST_MARKER_RE.match(raw) and (detect_form(raw)[0] or re.search(r"\bsaline\s+nasal\b", raw, re.I)):
+            parsed.review_reasons.append(
+                "The medicine name could not be identified confidently from OCR. Edit this line and confirm it against the original prescription."
+            )
+        if re.search(r"\bsaline\s+nasal\b", raw, re.I):
+            parsed.review_reasons.append(
+                "A saline nasal preparation was detected, but no corresponding catalogue product was identified. Confirm the exact product and concentration."
+            )
     if parsed.dosage_form is None:
         parsed.review_reasons.append("Dosage form not stated.")
     if line.confidence is not None and line.confidence < LOW_CONFIDENCE:

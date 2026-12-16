@@ -5,5 +5,5 @@
 # Control blocks some compiled Python extensions, and the default parser crashed.
 Set-Location $PSScriptRoot
 & .\scripts\db.ps1 start
-if (-not $?) { exit 1 }
+if (-not $? -or $LASTEXITCODE -ne 0) { exit 1 }
 & .\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --http h11 --ws none
